@@ -160,7 +160,10 @@ real order number.
 - A Hostinger frontend deploy can silently stall (backend rolls out in ~2
   minutes, frontend never appears). If the deployed bundle has not changed
   ~15 minutes after a push, an empty commit (`git commit --allow-empty`)
-  re-triggers the pipeline and it lands within minutes.
+  re-triggers the pipeline and it lands within minutes. If even that has no
+  effect after ~15 minutes, the pipeline itself is stuck: check hPanel →
+  the website → Deployments/build log and redeploy from there (observed
+  2026-12-06: two pushes + an empty commit produced no new bundle at all).
 - Storefront product pages render **client-side** (the visible content is in
   the RSC payload, not the static HTML) — verify in a real browser, not by
   fetching the HTML.
