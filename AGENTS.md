@@ -138,8 +138,12 @@ real order number.
 ## Gotchas
 
 - The CDN caches HTML for up to an hour; admin content edits can lag that
-  long. A redeploy forces it. Product/order pages revalidate on save, but the
-  CDN layer may still serve slightly stale copies.
+  long. `/api/revalidate` only clears Next's own cache, and a redeploy does
+  NOT necessarily purge the CDN's HTML copy (observed on /checkout: new build
+  live, page HTML still old for the CDN hour; unique query strings did not
+  bypass it). For an immediate refresh, purge the cache in hPanel. Old hashed
+  chunks keep being served after a deploy, so cached-HTML visitors do not
+  break.
 - A Hostinger frontend deploy can silently stall (backend rolls out in ~2
   minutes, frontend never appears). If the deployed bundle has not changed
   ~15 minutes after a push, an empty commit (`git commit --allow-empty`)
