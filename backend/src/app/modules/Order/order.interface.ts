@@ -119,7 +119,7 @@ export interface IShippingAddress {
   location?: string; // e.g. "front gate", "white building"
   companyName?: string;
   locationAccessibility?: string; // e.g. "lift available", "stairs only"
-  deliveryTime?: string; // "standard" = free 9AM–12PM window; "09:00"–"11:30" free fixed; "12:00"–"19:00" +£10
+  deliveryTime?: string; // "standard" = free 9AM–12PM window; "12:00"–"19:00" +£10 fixed
   collectionTime?: string; // "After 5:00 PM", "19:30", "Overnight Collection" etc.
   floorType?: string;
   userType?: "residential" | "office" | "shop" | string;
@@ -324,15 +324,14 @@ export interface CustomerOrderHistory {
 // ───────────────────────────────────────────────
 
 export type DeliveryTimeOption = {
-  value: string; // "standard" (free window), "09:00"-"11:30" free fixed, "12:00"-"19:00" +£10
+  value: string; // "standard" (free window), "12:00"-"19:00" +£10
   label: string; // "9:00 AM", "9:30 AM", ...
   fee: number;
   isFree: boolean;
 };
 
 // Delivery: the free flexible window (9:00 AM – 12:00 PM) is the "standard"
-// entry; fixed morning times 9:00-11:30 AM are free; fixed times from 12:00 PM
-// are £10 each, every 30 min to 7:00 PM.
+// entry; fixed times from 12:00 PM are £10 each, every 30 min to 7:00 PM.
 export const DELIVERY_TIME_OPTIONS: DeliveryTimeOption[] = (() => {
   const slots: DeliveryTimeOption[] = [
     {
@@ -344,19 +343,8 @@ export const DELIVERY_TIME_OPTIONS: DeliveryTimeOption[] = (() => {
       isFree: true,
     },
   ];
-  // Fixed morning times are free too — only afternoon fixed times carry £10.
-  for (let h = 9; h <= 11; h++) {
-    for (let m = 0; m < 60; m += 30) {
-      const hourStr = h.toString().padStart(2, "0");
-      const minStr = m.toString().padStart(2, "0");
-      slots.push({
-        value: `${hourStr}:${minStr}`,
-        label: `${h}:${minStr} AM`,
-        fee: 0,
-        isFree: true,
-      });
-    }
-  }
+  // Only the flexible window and the afternoon fixed times are offered; fixed
+  // morning slots were withdrawn on request.
   for (let h = 12; h <= 19; h++) {
     for (let m = 0; m < 60; m += 30) {
       if (h === 19 && m === 30) continue; // stop at 19:00
@@ -447,9 +435,10 @@ export class DeliveryTimeManager {
     // Values that only still exist for older clients. Anything mapped here
     // must exist in the option tables above, or the schema enum rejects it.
     const commonMappings: Record<string, string> = {
-      "9": "09:00",
-      "9am": "09:00",
-      "9.00": "09:00",
+      // Legacy morning values meant the flexible window (now "standard").
+      "9": "standard",
+      "9am": "standard",
+      "9.00": "standard",
       "5pm": "17:00",
       "1700": "17:00",
       "17": "17:00",

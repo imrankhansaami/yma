@@ -122,11 +122,11 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
 
 - Free flexible window: value `"standard"`, label "Standard (9:00 AM – 12:00 PM)".
   (It used to be value `"09:00"` with an 8AM start; existing orders were
-  migrated to `"standard"` when the morning slots arrived.)
-- Fixed morning times 9:00–11:30 AM every 30 min: **free**.
-- Fixed afternoon times 12:00–7:00 PM every 30 min: **+£10**.
-- `normalize()` must not treat the word "free" as the standard window — the
-  morning labels carry "(Free)" and are their own values.
+  migrated to `"standard"`.)
+- Fixed times 12:00–7:00 PM every 30 min: **+£10**. Fixed morning slots were
+  offered briefly and then withdrawn on request — do not re-add them.
+- `normalize()` must not treat the word "free" as the standard window, and
+  legacy "9am"/"09:00" inputs map to `"standard"`.
 
 ## Order numbers
 
