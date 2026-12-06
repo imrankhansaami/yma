@@ -4,8 +4,7 @@ import NavBG from "@/assets/images/navbar.png";
 import NavBG_SM from "@/assets/images/navbar_sm.png";
 import Logo from "@/assets/logo.svg";
 import { fetchLocations } from "@/services/location.service";
-import { districtLocations } from "@/lib/locations";
-import { normalizeCanonicalSlug } from "@/lib/canonical";
+import { comparePostcodes } from "@/lib/locations";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -73,7 +72,8 @@ const Navbar = () => {
   const [open, setOpen] = useState(false);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [showLocations, setShowLocations] = useState(false);
-  const [activeParentIdx, setActiveParentIdx] = useState(0);
+  const [selectedPostcode, setSelectedPostcode] = useState("");
+  const [expandedMobilePostcode, setExpandedMobilePostcode] = useState("");
   const [searchValue, setSearchValue] = useState("");
   const [locationSearch, setLocationSearch] = useState("");
   const pathname = usePathname();
@@ -133,55 +133,109 @@ const Navbar = () => {
     enabled: showLocations || open,
   });
 
-  const locationsTree = useMemo(() => {
-    const raw = districtLocations(
-      Array.isArray(locationsData) ? locationsData : [],
-    );
+  // The header menu groups areas under postcode districts. An area page can
+  // serve several districts (Barnet -> EN4 and EN5), so the same link can
+  // appear more than once. The mapping lives on each location's
+  // `servicePostcodes` (editable in the admin).
+  const postcodeGroups = useMemo(() => {
+    const list = Array.isArray(locationsData) ? (locationsData as any[]) : [];
+    const isPostcodeName = (value: unknown) =>
+      /^[A-Z]{1,2}\d{1,2}[A-Z]?$/i.test(String(value || "").trim());
 
-    const dedup = (items: any[]) => {
-      const seen = new Set<string>();
-      return items.filter((loc) => {
-        const key = String(loc.id ?? loc._id ?? loc.name);
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
+    // The postcode column: every district record, plus any code an area
+    // declares that has no district record of its own.
+    const groups = new Map<
+      string,
+      { label: string; slug: string }[]
+    >();
+    for (const loc of list) {
+      const code = String(loc?.name || "").trim().toUpperCase();
+      if (isPostcodeName(code) && !groups.has(code)) groups.set(code, []);
+    }
+
+    const others: { label: string; slug: string }[] = [];
+    for (const loc of list) {
+      const slug = String(loc?.slug || "").trim();
+      if (!slug) continue;
+      if (loc?.isActive === false) continue;
+      const label = String(loc?.place || loc?.name || slug).trim();
+      const codes = Array.isArray(loc?.servicePostcodes)
+        ? loc.servicePostcodes
+        : [];
+
+      if (codes.length) {
+        for (const rawCode of codes) {
+          const code = String(rawCode || "").trim().toUpperCase();
+          if (!code) continue;
+          if (!groups.has(code)) groups.set(code, []);
+          const areas = groups.get(code)!;
+          if (!areas.some((area) => area.slug === slug)) {
+            areas.push({ label, slug });
+          }
+        }
+      } else if (!isPostcodeName(loc?.name)) {
+        others.push({ label, slug });
+      }
+    }
+
+    // A district with no mapped area keeps its own page as the only entry, so
+    // nothing that was reachable before becomes unreachable.
+    for (const [code, areas] of groups) {
+      if (areas.length > 0) continue;
+      const own = list.find(
+        (loc) => String(loc?.name || "").trim().toUpperCase() === code,
+      );
+      if (own?.slug) {
+        areas.push({ label: String(own.place || code), slug: String(own.slug) });
+      }
+    }
+
+    const sorted = [...groups.entries()]
+      .sort(([a], [b]) => comparePostcodes(a, b))
+      .map(([code, areas]) => ({
+        code,
+        areas: [...areas].sort((a, b) =>
+          a.label.localeCompare(b.label, "en", { sensitivity: "base" }),
+        ),
+      }));
+
+    if (others.length) {
+      sorted.push({
+        code: "Other areas",
+        areas: [...others].sort((a, b) =>
+          a.label.localeCompare(b.label, "en", { sensitivity: "base" }),
+        ),
       });
-    };
+    }
 
-    const normalized = dedup(raw);
-    return normalized.length > 0 ? normalized : [];
+    return sorted;
   }, [locationsData]);
 
-  const filteredLocations = useMemo(() => {
-    if (!locationSearch.trim()) return locationsTree;
-
+  const filteredGroups = useMemo(() => {
+    if (!locationSearch.trim()) return postcodeGroups;
     const search = locationSearch.toLowerCase().trim();
-    return locationsTree
-      .map((loc: any) => {
-        const parentMatches = String(loc.name).toLowerCase().includes(search);
-        const filteredChildren = Array.isArray(loc.children)
-          ? loc.children.filter((child: any) =>
-              String(child.name).toLowerCase().includes(search),
-            )
-          : [];
-
-        if (parentMatches || filteredChildren.length > 0) {
-          return {
-            ...loc,
-            children: parentMatches ? loc.children : filteredChildren,
-          };
-        }
-        return null;
+    return postcodeGroups
+      .map((group) => {
+        if (group.code.toLowerCase().includes(search)) return group;
+        return {
+          ...group,
+          areas: group.areas.filter((area) =>
+            area.label.toLowerCase().includes(search),
+          ),
+        };
       })
-      .filter(Boolean);
-  }, [locationsTree, locationSearch]);
+      .filter(
+        (group) =>
+          group.code.toLowerCase().includes(search) || group.areas.length > 0,
+      );
+  }, [postcodeGroups, locationSearch]);
 
-  useEffect(() => {
-    if (filteredLocations.length === 0) return;
-    setActiveParentIdx((prev) =>
-      prev >= 0 && prev < filteredLocations.length ? prev : 0,
-    );
-  }, [filteredLocations]);
+  // Which postcode's areas the two-pane panel shows. Follows the first group
+  // when the search narrows the list.
+  const activeGroup =
+    filteredGroups.find(
+      (group) => group.code === selectedPostcode,
+    ) ?? filteredGroups[0];
 
   useEffect(() => {
     if (open) {
@@ -194,8 +248,6 @@ const Navbar = () => {
       document.body.style.overflow = "";
     };
   }, [open]);
-
-  const toSlug = (name: string) => normalizeCanonicalSlug(name);
 
   const handleSearchSubmit = useCallback(
     (rawValue: string) => {
@@ -402,30 +454,25 @@ const Navbar = () => {
                     </div>
 
                     <div className="max-h-[420px] overflow-y-auto px-4 py-3 space-y-1">
-                      {filteredLocations.length > 0 ? (
-                        filteredLocations.map((loc: any, idx: number) => {
-                          const isActive = idx === activeParentIdx;
-                          // The page lives at the record's own slug: a district
-                          // attached to an area page (N22 -> Wood Green) has no
-                          // /locations/n22, so the name must not be used blindly.
-                          const slug =
-                            String(loc.slug || "").trim() ||
-                            toSlug(String(loc.name));
+                      {filteredGroups.length > 0 ? (
+                        filteredGroups.map((group) => {
+                          const isActive = activeGroup?.code === group.code;
                           return (
-                            <Link
-                              key={`${String(loc.id ?? loc.name)}-${idx}`}
-                              href={`/locations/${slug}`}
-                              onMouseEnter={() => setActiveParentIdx(idx)}
-                              onFocus={() => setActiveParentIdx(idx)}
+                            <button
+                              key={group.code}
+                              type="button"
+                              onMouseEnter={() => setSelectedPostcode(group.code)}
+                              onFocus={() => setSelectedPostcode(group.code)}
+                              onClick={() => setSelectedPostcode(group.code)}
                               className={[
-                                "block rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+                                "block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors",
                                 isActive
                                   ? "bg-brand-orange-75 text-brand-orange-700"
                                   : "text-brand-ink-900 hover:bg-brand-gray-25",
                               ].join(" ")}
                             >
-                              {loc.name}
-                            </Link>
+                              {group.code}
+                            </button>
                           );
                         })
                       ) : (
@@ -446,35 +493,30 @@ const Navbar = () => {
                   </div>
 
                   <div className="w-1/2">
-                    <div className="px-4 pt-3 pb-3 border-b border-brand-gray-200">
+                    <div className="flex items-center justify-between border-b border-brand-gray-200 px-4 pt-3 pb-3">
                       <span className="text-sm font-semibold text-brand-ink-900">
                         Areas
                       </span>
+                      {activeGroup ? (
+                        <span className="text-xs font-medium text-brand-gray-500">
+                          {activeGroup.code}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="max-h-[420px] overflow-y-auto px-4 py-3 space-y-2">
-                      {filteredLocations.length > 0 &&
-                      Array.isArray(
-                        filteredLocations[activeParentIdx]?.children,
-                      ) &&
-                      (filteredLocations[activeParentIdx]?.children as any[])
-                        .length > 0 ? (
-                        (
-                          filteredLocations[activeParentIdx]?.children as any[]
-                        ).map((child: any, cIdx: number) => (
+                      {activeGroup && activeGroup.areas.length > 0 ? (
+                        activeGroup.areas.map((area) => (
                           <Link
-                            key={`${String(child.id ?? child.name)}-${cIdx}`}
-                            href={`/locations/${
-                              String(child.slug || "").trim() ||
-                              toSlug(String(child.name))
-                            }`}
+                            key={`${activeGroup.code}-${area.slug}`}
+                            href={`/locations/${area.slug}`}
                             className="block rounded-lg px-3 py-2 text-sm text-brand-gray-700 hover:bg-brand-gray-25"
                           >
-                            {child.name}
+                            {area.label}
                           </Link>
                         ))
                       ) : (
                         <span className="text-xs text-brand-gray-400 px-3 py-1 block">
-                          No sub-locations
+                          No areas listed
                         </span>
                       )}
                     </div>
@@ -636,38 +678,56 @@ const Navbar = () => {
                 <Link href="/locations" onClick={() => setOpen(false)}>
                   All Locations
                 </Link>
-                {filteredLocations.length > 0 ? (
-                  filteredLocations.map((loc: any, idx: number) => (
-                    <div key={`${String(loc.id ?? loc.name)}-${idx}`}>
-                      <Link
-                        href={`/locations/${toSlug(String(loc.name))}`}
-                        onClick={() => setOpen(false)}
-                        className="block"
-                      >
-                        {loc.name}
-                      </Link>
-                      {Array.isArray(loc.children) &&
-                      (loc.children as any[]).length > 0 ? (
-                        <div className="mt-2 ml-4 flex flex-col space-y-2 text-sm">
-                          {(loc.children as any[]).map(
-                            (child: any, cIdx: number) => (
-                              <Link
-                                key={`${String(
-                                  child.id ?? child.name,
-                                )}-${cIdx}`}
-                                href={`/locations/${toSlug(
-                                  String(child.name),
-                                )}`}
-                                onClick={() => setOpen(false)}
-                              >
-                                {child.name}
-                              </Link>
-                            ),
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                  ))
+                {filteredGroups.length > 0 ? (
+                  filteredGroups.map((group) => {
+                    const isExpanded = expandedMobilePostcode === group.code;
+                    return (
+                      <div key={group.code}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedMobilePostcode((current) =>
+                              current === group.code ? "" : group.code,
+                            )
+                          }
+                          className={[
+                            "flex w-full items-center justify-between text-left",
+                            isExpanded
+                              ? "text-brand-orange-500"
+                              : "hover:text-brand-orange-500",
+                          ].join(" ")}
+                          aria-expanded={isExpanded}
+                        >
+                          <span>{group.code}</span>
+                          <ChevronDown
+                            className={`h-4 w-4 transition-transform ${
+                              isExpanded ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                        {isExpanded ? (
+                          <div className="mt-2 ml-3 flex flex-col space-y-2 border-l-2 border-brand-orange-500 pl-3 text-sm">
+                            {group.areas.length > 0 ? (
+                              group.areas.map((area) => (
+                                <Link
+                                  key={`${group.code}-${area.slug}`}
+                                  href={`/locations/${area.slug}`}
+                                  onClick={() => setOpen(false)}
+                                  className="block"
+                                >
+                                  {area.label}
+                                </Link>
+                              ))
+                            ) : (
+                              <span className="text-xs text-brand-gray-300">
+                                No areas listed
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })
                 ) : (
                   <span className="text-xs text-brand-gray-300">
                     {locationSearch.trim()

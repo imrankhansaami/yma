@@ -128,6 +128,19 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
 - `normalize()` must not treat the word "free" as the standard window, and
   legacy "9am"/"09:00" inputs map to `"standard"`.
 
+## Locations menu (header)
+
+- The header "All Locations" menu is postcode → areas. The postcode column
+  comes from postcode-named location records; the areas under each code come
+  from each location's `servicePostcodes` (editable in Admin → Pages →
+  Locations, field "Postcodes served"). An area can serve several districts —
+  Barnet is listed under EN4 and EN5 and both links open the same page.
+- A district with no mapped area falls back to its own page, so nothing
+  becomes unreachable.
+- Areas with no postcode are listed under "Other areas".
+- `servicePostcodes` is normalised on create/update (uppercase, deduped,
+  UK district pattern) in `location.service.ts`.
+
 ## Order numbers
 
 4-digit sequential (first was 1000) via the `counters` collection doc

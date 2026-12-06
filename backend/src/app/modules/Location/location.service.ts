@@ -130,6 +130,28 @@ export const checkDuplicateDeliveryAreaOnUpdate = async (
 
 // Create location
 // Create location
+/**
+ * Normalise a "postcodes served" list: uppercase, trimmed, deduped and only
+ * plausible UK district codes (e.g. EN4, RM10, E1W).
+ */
+export const normalizeServicePostcodes = (value: unknown): string[] => {
+  const raw = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(/[,\s]+/)
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const code = String(item ?? "").trim().toUpperCase();
+    if (!code || !/^[A-Z]{1,2}\d{1,2}[A-Z]?$/.test(code)) continue;
+    if (seen.has(code)) continue;
+    seen.add(code);
+    out.push(code);
+  }
+  return out;
+};
+
 export const createLocation = async (
   data: Partial<ICreateLocationData>, // Made Partial to allow optional fields
 ): Promise<ILocation> => {
@@ -214,6 +236,7 @@ export const createLocation = async (
     content: data.content || "",
     heading: data.heading || "",
     place: data.place || "",
+    servicePostcodes: normalizeServicePostcodes(data.servicePostcodes),
     mapQuery: data.mapQuery || "",
     mapZoom: typeof data.mapZoom === "number" ? data.mapZoom : 12,
     isActive: data.isActive ?? true,
@@ -282,6 +305,10 @@ export const updateLocation = async (
   if (data.content !== undefined) updateData.content = data.content;
   if (data.heading !== undefined) updateData.heading = data.heading;
   if (data.place !== undefined) updateData.place = data.place;
+  if (data.servicePostcodes !== undefined)
+    updateData.servicePostcodes = normalizeServicePostcodes(
+      data.servicePostcodes,
+    );
   if (data.mapQuery !== undefined) updateData.mapQuery = data.mapQuery;
   if (data.mapZoom !== undefined) updateData.mapZoom = data.mapZoom;
   if (data.isActive !== undefined) updateData.isActive = data.isActive;

@@ -165,6 +165,13 @@ const LocationSchema = new Schema<ILocation>(
       default: "",
     },
 
+    /** Postcode districts this area page serves (grouped in the header menu). */
+    servicePostcodes: {
+      type: [String],
+      default: [],
+      index: true,
+    },
+
     /** Google Maps query shown on the location page: place, address, or "lat,lng". */
     mapQuery: {
       type: String,

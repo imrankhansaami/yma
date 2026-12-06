@@ -43,6 +43,12 @@ export interface ILocation extends Document {
   heading?: string;
   /** The place shown on the page (e.g. "Leyton"), separate from the code. */
   place?: string;
+  /**
+   * Postcode districts this area page serves, e.g. ["EN4","EN5"] for Barnet.
+   * The header "All Locations" menu groups areas under these postcodes, so one
+   * area page can appear under several codes.
+   */
+  servicePostcodes?: string[];
   /** Google Maps query for this page's map: a place, a full address, or "lat,lng". */
   mapQuery?: string;
   /** Google Maps zoom level (1-21). */
@@ -71,6 +77,7 @@ export interface ICreateLocationData {
   content?: string;
   heading?: string;
   place?: string;
+  servicePostcodes?: string[];
   mapQuery?: string;
   mapZoom?: number;
   isActive?: boolean;

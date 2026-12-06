@@ -57,6 +57,7 @@ export default function EditLocationPage() {
   const [isActive, setIsActive] = useState(true);
   const [mapQuery, setMapQuery] = useState("");
   const [mapZoom, setMapZoom] = useState(12);
+  const [servicePostcodes, setServicePostcodes] = useState("");
   const [urlSlug, setUrlSlug] = useState("");
 
   // CMS page blocks for this location's long-form copy.
@@ -169,6 +170,11 @@ export default function EditLocationPage() {
       setMetaDescription(location.metaDescription || "");
       setIsActive(location.isActive ?? true);
       setMapQuery(location.mapQuery || "");
+      setServicePostcodes(
+        Array.isArray(location.servicePostcodes)
+          ? location.servicePostcodes.join(", ")
+          : "",
+      );
       setUrlSlug(location.slug || "");
       setMapZoom(
         typeof location.mapZoom === "number" && location.mapZoom > 0
@@ -191,6 +197,7 @@ export default function EditLocationPage() {
         isActive,
         mapQuery,
         mapZoom,
+        servicePostcodes,
         ...(urlSlug.trim() ? { slug: urlSlug.trim() } : {}),
       });
       return data;
@@ -308,6 +315,23 @@ export default function EditLocationPage() {
             <p className="text-xs text-slate-500 mt-1">
               The place shown in the heading, the breadcrumb and the map. Blank
               falls back to a known name for the postcode district.
+            </p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Postcodes served
+            </label>
+            <input
+              type="text"
+              value={servicePostcodes}
+              onChange={(e) => setServicePostcodes(e.target.value)}
+              className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+              placeholder="e.g. EN4, EN5"
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              The postcode districts this area page appears under in the header
+              “All Locations” menu. Comma-separated; an area can be listed under
+              several (Barnet → EN4, EN5).
             </p>
           </div>
           <div>

@@ -26,6 +26,7 @@ export default function NewLocationPage() {
   const [metaDescription, setMetaDescription] = useState("");
   const [mapQuery, setMapQuery] = useState("");
   const [mapZoom, setMapZoom] = useState(12);
+  const [servicePostcodes, setServicePostcodes] = useState("");
   const [urlSlug, setUrlSlug] = useState("");
 
   const mutation = useMutation({
@@ -43,6 +44,7 @@ export default function NewLocationPage() {
         metaDescription,
         mapQuery,
         mapZoom,
+        servicePostcodes,
         ...(urlSlug.trim() ? { slug: urlSlug.trim() } : {}),
         isActive: false,
       });
@@ -225,6 +227,22 @@ export default function NewLocationPage() {
             <span className="font-mono">51.7786,0.1307</span>. Leave it blank to
             use the location name automatically.
           </p>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Postcodes served
+            </label>
+            <input
+              type="text"
+              value={servicePostcodes}
+              onChange={(e) => setServicePostcodes(e.target.value)}
+              className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+              placeholder="e.g. EN4, EN5"
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Comma-separated districts this area appears under in the header
+              “All Locations” menu.
+            </p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 mb-1">

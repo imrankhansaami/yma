@@ -113,6 +113,7 @@ export const createLocationHandler = asyncHandler(
       content: req.body.content || "",
       heading: req.body.heading || "",
       place: req.body.place || "",
+      servicePostcodes: req.body.servicePostcodes || [],
       mapQuery: req.body.mapQuery || "",
       mapZoom:
         typeof req.body.mapZoom === "number" ? req.body.mapZoom : 12,
