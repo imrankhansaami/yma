@@ -311,7 +311,7 @@ export const sendOrderReceivedEmail = async (
       : formatDate(order.estimatedDeliveryDate);
     const deliveryTime = order.shippingAddress.deliveryTime
       ? formatDeliveryTime(order.shippingAddress.deliveryTime)
-      : "Standard (8:00 AM - 12:00 PM)";
+      : "Standard (9:00 AM - 12:00 PM)";
     const deliveryAddress = `${order.shippingAddress.street}${
       order.shippingAddress.apartment
         ? `, ${order.shippingAddress.apartment}`
@@ -1003,7 +1003,7 @@ export const sendOrderConfirmedEmail = async (
       : formatDate(order.estimatedDeliveryDate);
     const deliveryTime = order.shippingAddress.deliveryTime
       ? formatDeliveryTime(order.shippingAddress.deliveryTime)
-      : "Standard (8:00 AM - 12:00 PM)";
+      : "Standard (9:00 AM - 12:00 PM)";
     const deliveryAddress = `${order.shippingAddress.street}${
       order.shippingAddress.apartment
         ? `, ${order.shippingAddress.apartment}`
@@ -1425,7 +1425,7 @@ export const sendDeliveryReminderEmail = async (
       : formatDate(order.estimatedDeliveryDate);
     const selectedTime = order.shippingAddress.deliveryTime
       ? formatDeliveryTime(order.shippingAddress.deliveryTime)
-      : "Standard Delivery (8:00 AM - 12:00 PM)";
+      : "Standard Delivery (9:00 AM - 12:00 PM)";
 
     const html = `
 <!DOCTYPE html>
@@ -1488,7 +1488,7 @@ export const sendDeliveryReminderEmail = async (
                             </p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                                 <li style="margin-bottom: 10px; font-size: 15px;">
-                                    If you selected our standard delivery time, delivery will take place between 8:00 AM and 12:00 PM
+                                    If you selected our standard delivery time, delivery will take place between 9:00 AM and 12:00 PM
                                 </li>
                                 <li style="margin-bottom: 10px; font-size: 15px;">
                                     If you selected a specific delivery time, please allow a 15-minute window in case of traffic or unexpected circumstances
@@ -1567,7 +1567,7 @@ Please take a moment to review the important delivery details below 👇
 We will arrive at your selected delivery time:
 🕒 ${selectedTime}
 
-• If you selected our standard delivery time, delivery will take place between 8:00 AM and 12:00 PM
+• If you selected our standard delivery time, delivery will take place between 9:00 AM and 12:00 PM
 • If you selected a specific delivery time, please allow a 15-minute window in case of traffic or unexpected circumstances
 • Kindly make sure someone is available at the address during this time
 

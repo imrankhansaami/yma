@@ -116,7 +116,7 @@ const parseTimeLabelToValue = (value?: string) => {
 const normalizeDeliveryTime = (value?: string) => {
   const cleaned = stripFeeLabel(value);
   if (!cleaned) return "";
-  if (/standard delivery/i.test(cleaned)) return "09:00";
+  if (/standard delivery/i.test(cleaned)) return "standard";
   return parseTimeLabelToValue(cleaned);
 };
 
@@ -773,11 +773,12 @@ export default function CheckoutForm({
                   </button>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-[340px] text-[13px] leading-5 font-inter">
-                  Our standard delivery time is between 8:00 AM and 12:00 PM,
+                  Our standard delivery time is between 9:00 AM and 12:00 PM,
                   during which delivery is completely free. As we handle
                   multiple orders daily, our team follows a fixed delivery
                   route. If you require a specific delivery time after
-                  12:00 PM, a £10 delivery fee will apply.
+                  12:00 PM, a £10 delivery fee will apply. Fixed morning
+                  times (9:00–11:30 AM) are free.
                 </TooltipContent>
               </Tooltip>
             </div>
@@ -792,7 +793,13 @@ export default function CheckoutForm({
               <option value="" disabled>
                 Select delivery time
               </option>
-              <option>Standard delivery 8AM to 12PM (Free)</option>
+              <option>Standard delivery 9AM to 12PM (Free)</option>
+              <option>9:00 AM (Free)</option>
+              <option>9:30 AM (Free)</option>
+              <option>10:00 AM (Free)</option>
+              <option>10:30 AM (Free)</option>
+              <option>11:00 AM (Free)</option>
+              <option>11:30 AM (Free)</option>
               <option>12:00 PM (+£10)</option>
               <option>12:30 PM (+£10)</option>
               <option>1:00 PM (+£10)</option>

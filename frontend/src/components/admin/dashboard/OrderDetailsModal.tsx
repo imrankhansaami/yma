@@ -136,7 +136,13 @@ const statusOptions: { value: OrderStatus; label: string; color: string }[] = [
 ];
 
 const deliveryTimeOptions = [
-  "Standard delivery 8AM to 12PM (Free)",
+  "Standard delivery 9AM to 12PM (Free)",
+  "9:00 AM (Free)",
+  "9:30 AM (Free)",
+  "10:00 AM (Free)",
+  "10:30 AM (Free)",
+  "11:00 AM (Free)",
+  "11:30 AM (Free)",
   "12:00 PM (+£10)",
   "12:30 PM (+£10)",
   "1:00 PM (+£10)",
@@ -299,7 +305,7 @@ const parseTimeLabelToValue = (value?: string) => {
 const normalizeDeliveryTimeValue = (value?: string) => {
   const cleaned = stripFeeLabel(value);
   if (!cleaned) return "";
-  if (/standard delivery/i.test(cleaned)) return "09:00";
+  if (/standard delivery/i.test(cleaned)) return "standard";
   return parseTimeLabelToValue(cleaned);
 };
 

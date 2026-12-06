@@ -112,7 +112,7 @@ const PAYMENT_LABELS: Record<string, string> = {
 };
 
 const deliveryTimeLabel = (value?: string): string => {
-  if (!value) return "Standard (8:00 AM – 12:00 PM)";
+  if (!value) return "Standard (9:00 AM – 12:00 PM)";
   const option = DeliveryTimeManager.getDeliveryOption(
     DeliveryTimeManager.normalize(value, "delivery"),
   );

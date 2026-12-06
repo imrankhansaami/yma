@@ -115,6 +115,19 @@ mention credit/debit cards or offer card options.
   `Order/email.service.ts` and an unused `generateInvoiceHtml` in
   `Order/order.service.ts`) — never sent; clean them if ever revived.
 
+## Delivery slots (checkout)
+
+One table drives everything: `DELIVERY_TIME_OPTIONS` in
+`backend/src/app/modules/Order/order.interface.ts`.
+
+- Free flexible window: value `"standard"`, label "Standard (9:00 AM – 12:00 PM)".
+  (It used to be value `"09:00"` with an 8AM start; existing orders were
+  migrated to `"standard"` when the morning slots arrived.)
+- Fixed morning times 9:00–11:30 AM every 30 min: **free**.
+- Fixed afternoon times 12:00–7:00 PM every 30 min: **+£10**.
+- `normalize()` must not treat the word "free" as the standard window — the
+  morning labels carry "(Free)" and are their own values.
+
 ## Order numbers
 
 4-digit sequential (first was 1000) via the `counters` collection doc

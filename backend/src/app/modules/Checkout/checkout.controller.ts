@@ -109,7 +109,7 @@ const createOrGetUser = async (
 
 // ==================== ENHANCED CALCULATE DELIVERY FEE ====================
 // One fee table, shared with the order model and the storefront: the free
-// standard windows are "09:00" (delivery 8AM–12PM) and "After 5:00 PM"
+// standard windows are "standard" (delivery 9AM–12PM) and "After 5:00 PM"
 // (collection); every fixed slot is charged at its listed price.
 const calculateDeliveryFee = (
   deliveryTime: string | undefined,

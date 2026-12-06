@@ -119,7 +119,7 @@ export interface IShippingAddress {
   location?: string; // e.g. "front gate", "white building"
   companyName?: string;
   locationAccessibility?: string; // e.g. "lift available", "stairs only"
-  deliveryTime?: string; // "09:00" = standard 8AM–12PM, else "12:00"–"19:00"
+  deliveryTime?: string; // "standard" = free 9AM–12PM window; "09:00"–"11:30" free fixed; "12:00"–"19:00" +£10
   collectionTime?: string; // "After 5:00 PM", "19:30", "Overnight Collection" etc.
   floorType?: string;
   userType?: "residential" | "office" | "shop" | string;
@@ -324,23 +324,39 @@ export interface CustomerOrderHistory {
 // ───────────────────────────────────────────────
 
 export type DeliveryTimeOption = {
-  value: string; // "09:00" (standard window), "12:00"–"19:00" fixed slots
+  value: string; // "standard" (free window), "09:00"-"11:30" free fixed, "12:00"-"19:00" +£10
   label: string; // "9:00 AM", "9:30 AM", ...
   fee: number;
   isFree: boolean;
 };
 
-// Delivery: the free standard window (8:00 AM – 12:00 PM) is the "09:00"
-// entry; fixed times after 12:00 PM are £10 each, every 30 min to 7:00 PM.
+// Delivery: the free flexible window (9:00 AM – 12:00 PM) is the "standard"
+// entry; fixed morning times 9:00-11:30 AM are free; fixed times from 12:00 PM
+// are £10 each, every 30 min to 7:00 PM.
 export const DELIVERY_TIME_OPTIONS: DeliveryTimeOption[] = (() => {
   const slots: DeliveryTimeOption[] = [
     {
-      value: "09:00",
-      label: "Standard (8:00 AM – 12:00 PM)",
+      // The flexible free window. Its value is "standard" (not a clock time)
+      // so the fixed 9:00 AM slot can own "09:00".
+      value: "standard",
+      label: "Standard (9:00 AM – 12:00 PM)",
       fee: 0,
       isFree: true,
     },
   ];
+  // Fixed morning times are free too — only afternoon fixed times carry £10.
+  for (let h = 9; h <= 11; h++) {
+    for (let m = 0; m < 60; m += 30) {
+      const hourStr = h.toString().padStart(2, "0");
+      const minStr = m.toString().padStart(2, "0");
+      slots.push({
+        value: `${hourStr}:${minStr}`,
+        label: `${h}:${minStr} AM`,
+        fee: 0,
+        isFree: true,
+      });
+    }
+  }
   for (let h = 12; h <= 19; h++) {
     for (let m = 0; m < 60; m += 30) {
       if (h === 19 && m === 30) continue; // stop at 19:00
@@ -412,15 +428,17 @@ export class DeliveryTimeManager {
     type: "delivery" | "collection" = "delivery",
   ): string {
     if (!input) {
-      return type === "delivery" ? "09:00" : "After 5:00 PM";
+      return type === "delivery" ? "standard" : "After 5:00 PM";
     }
 
     const raw = input.trim();
     const cleaned = raw.replace(/\s+/g, "").toLowerCase();
 
     // The free standard windows and the overnight keep have their own labels.
-    if (/standard|free|after5/.test(cleaned)) {
-      return type === "delivery" ? "09:00" : "After 5:00 PM";
+    // ("free" alone must NOT match: the fixed morning slots are labelled
+    // "9:00 AM (Free)" and are their own values.)
+    if (/standard|after5/.test(cleaned)) {
+      return type === "delivery" ? "standard" : "After 5:00 PM";
     }
     if (/overnight/.test(cleaned)) {
       return "Overnight Collection";
@@ -460,7 +478,7 @@ export class DeliveryTimeManager {
       if (allValues.includes(value)) return value;
     }
 
-    return type === "delivery" ? "09:00" : "After 5:00 PM";
+    return type === "delivery" ? "standard" : "After 5:00 PM";
   }
 
   static getDeliveryOption(value: string): DeliveryTimeOption | undefined {
@@ -485,7 +503,7 @@ export class DeliveryTimeManager {
 
   static formatDelivery(value: string): string {
     const opt = this.getDeliveryOption(value);
-    if (!opt) return value || "Standard (8:00 AM – 12:00 PM)";
+    if (!opt) return value || "Standard (9:00 AM – 12:00 PM)";
     return `${opt.label}${opt.isFree ? " (Free)" : ` (+£${opt.fee})`}`;
   }
 

@@ -74,7 +74,7 @@ const shippingAddressSchema = new Schema<IShippingAddress>(
     deliveryTime: {
       type: String,
       enum: DELIVERY_TIME_VALUES,
-      default: "09:00", // ← updated default to match new 30-min system
+      default: "standard", // ← the flexible free 9AM-12PM window
       set: function (value: string) {
         return DeliveryTimeManager.normalize(value, "delivery");
       },

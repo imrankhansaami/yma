@@ -185,7 +185,7 @@ const generateDeliveryAddress = (order: IOrderDocument): string => {
         <div>
           <div style="font-weight: 600; color: #555; font-size: 13px;">Delivery Time</div>
           <div style="color: #333; margin-top: 4px; padding: 5px 10px; background: #e3f2fd; border-radius: 4px; display: inline-block;">
-            ${addr.deliveryTime || "8:00 AM - 12:00 PM"}
+            ${addr.deliveryTime || "9:00 AM - 12:00 PM"}
           </div>
         </div>
         <div>
@@ -580,7 +580,7 @@ const emailTemplates = {
             <div class="reminder-box">
               <h3 style="color: #FF9800; margin-bottom: 15px;">🚚 Delivery Time Reminder</h3>
               <p><strong>Arrival Window:</strong> ${
-                order.shippingAddress.deliveryTime || "8:00 AM - 12:00 PM"
+                order.shippingAddress.deliveryTime || "9:00 AM - 12:00 PM"
               }</p>
               <p style="color: #666; font-size: 14px; margin-top: 10px;">
                 <em>Please note:</em> We operate within a time window. Please allow up to 30 minutes flexibility for traffic or previous deliveries.

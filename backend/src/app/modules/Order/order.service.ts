@@ -179,7 +179,7 @@ export const createOrder = async (
     const deliveryTimeRaw = shippingAddress?.deliveryTime;
     const normalizedDeliveryTime = deliveryTimeRaw
       ? DeliveryTimeManager.normalize(deliveryTimeRaw, "delivery")
-      : "09:00";
+      : "standard";
 
     const deliveryFee = DeliveryTimeManager.getDeliveryFee(
       normalizedDeliveryTime,
@@ -868,7 +868,7 @@ export const updateOrder = async (
 
     // Recalculate Delivery Fee based on address (normalised first: the
     // storefront label carries the fee, e.g. "1:00 PM (+£10)").
-    const deliveryTime = order.shippingAddress?.deliveryTime || "09:00";
+    const deliveryTime = order.shippingAddress?.deliveryTime || "standard";
     const deliveryFee = DeliveryTimeManager.getDeliveryFee(
       DeliveryTimeManager.normalize(deliveryTime, "delivery"),
     );
