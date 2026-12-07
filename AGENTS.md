@@ -147,6 +147,10 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
   `isActive: true` AND delete the `/<slug> -> /locations/<slug>` redirect the
   conversion created. Leaving the redirect in place keeps the root 301-ing
   away (43 pages were restored this way).
+- `fetchLocations()` in `frontend/src/services/location.service.ts` rebuilds
+  each location from a whitelist — any field the menu needs must be added to
+  that normaliser, or the menu silently sees nothing ("No locations
+  available").
 
 ## Order numbers
 
