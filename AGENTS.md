@@ -143,6 +143,10 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
   page (core record active); `/locations/bouncy-castles-hire-in-enfield` and
   `/locations/en1` 301 to it. Other areas' old /locations pages stay live
   until the separate redirect review.
+- Restoring a converted area page needs **both**: set its core record
+  `isActive: true` AND delete the `/<slug> -> /locations/<slug>` redirect the
+  conversion created. Leaving the redirect in place keeps the root 301-ing
+  away (43 pages were restored this way).
 
 ## Order numbers
 
