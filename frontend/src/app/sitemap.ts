@@ -217,12 +217,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.75,
   }));
 
-  const locationPages: MetadataRoute.Sitemap = locations.map((location) => ({
-    url: `${BASE_URL}/locations/${location.slug}`,
-    lastModified: new Date(),
-    changeFrequency: "weekly" as const,
-    priority: 0.65,
-  }));
+  // Areas that also have a published root page are listed at the root only —
+  // the /locations twin is a duplicate (and may be redirected later).
+  const coreKeys = new Set(corePages.map((page) => page.key));
+  const locationPages: MetadataRoute.Sitemap = locations
+    .filter((location) => !coreKeys.has(location.slug))
+    .map((location) => ({
+      url: `${BASE_URL}/locations/${location.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.65,
+    }));
 
   const categoryPages: MetadataRoute.Sitemap = CATEGORY_PAGES.map((category) => ({
     url: `${BASE_URL}/booking-catalog/${category.slug}`,
