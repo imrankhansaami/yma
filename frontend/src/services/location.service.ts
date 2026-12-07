@@ -13,6 +13,10 @@ export type LocationOption = {
   postcode?: string;
   isActive?: boolean;
   deliveryAreas?: { name?: string }[];
+  /** Human area name shown in the header menu ("Enfield", "Barnet"). */
+  place?: string;
+  /** Postcode districts this area appears under in the header menu. */
+  servicePostcodes?: string[];
 };
 
 /**
@@ -60,6 +64,10 @@ export async function fetchLocations(params?: {
     isActive: loc.isActive !== false,
     fullAddress: loc.fullAddress ?? loc.description ?? "",
     deliveryAreas: Array.isArray(loc.deliveryAreas) ? loc.deliveryAreas : [],
+    place: loc.place ? String(loc.place) : undefined,
+    servicePostcodes: Array.isArray(loc.servicePostcodes)
+      ? loc.servicePostcodes.map((code: any) => String(code || "").trim()).filter(Boolean)
+      : [],
     children: Array.isArray(loc.children)
       ? loc.children.map((child: any, cIdx: number) => normalize(child, cIdx))
       : undefined,

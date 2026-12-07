@@ -159,9 +159,13 @@ const Navbar = () => {
       if (!slug) continue;
       if (loc?.isActive === false) continue;
       const label = String(loc?.place || loc?.name || slug).trim();
+      // Read the typed field, falling back to the metadata copy the API has
+      // always returned. Both are kept in step by the data migration.
       const codes = Array.isArray(loc?.servicePostcodes)
         ? loc.servicePostcodes
-        : [];
+        : Array.isArray(loc?.metadata?.servicePostcodes)
+          ? loc.metadata.servicePostcodes
+          : [];
 
       if (!codes.length) continue;
       for (const rawCode of codes) {
