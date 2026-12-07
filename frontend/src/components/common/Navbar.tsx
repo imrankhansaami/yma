@@ -163,34 +163,25 @@ const Navbar = () => {
         ? loc.servicePostcodes
         : [];
 
-      if (codes.length) {
-        for (const rawCode of codes) {
-          const code = String(rawCode || "").trim().toUpperCase();
-          if (!code) continue;
-          if (!groups.has(code)) groups.set(code, []);
-          const areas = groups.get(code)!;
-          if (!areas.some((area) => area.slug === slug)) {
-            areas.push({ label, slug });
-          }
+      if (!codes.length) continue;
+      for (const rawCode of codes) {
+        const code = String(rawCode || "").trim().toUpperCase();
+        if (!code) continue;
+        if (!groups.has(code)) groups.set(code, []);
+        const areas = groups.get(code)!;
+        if (!areas.some((area) => area.slug === slug)) {
+          areas.push({ label, slug });
         }
-      } else if (!isPostcodeName(loc?.name)) {
-        others.push({ label, slug });
       }
     }
 
-    // A district with no mapped area keeps its own page as the only entry, so
-    // nothing that was reachable before becomes unreachable.
-    for (const [code, areas] of groups) {
-      if (areas.length > 0) continue;
-      const own = list.find(
-        (loc) => String(loc?.name || "").trim().toUpperCase() === code,
-      );
-      if (own?.slug) {
-        areas.push({ label: String(own.place || code), slug: String(own.slug) });
-      }
-    }
-
+    // Areas are only linked when a published root page exists for them — the
+    // handoff is explicit that the submenu points at /<slug>, never at
+    // /locations/<slug>. The servicePostcodes field is only set on those, so
+    // every group below is already filtered; districts left with nothing are
+    // hidden rather than offering a dead end.
     const sorted = [...groups.entries()]
+      .filter(([, areas]) => areas.length > 0)
       .sort(([a], [b]) => comparePostcodes(a, b))
       .map(([code, areas]) => ({
         code,
@@ -198,15 +189,6 @@ const Navbar = () => {
           a.label.localeCompare(b.label, "en", { sensitivity: "base" }),
         ),
       }));
-
-    if (others.length) {
-      sorted.push({
-        code: "Other areas",
-        areas: [...others].sort((a, b) =>
-          a.label.localeCompare(b.label, "en", { sensitivity: "base" }),
-        ),
-      });
-    }
 
     return sorted;
   }, [locationsData]);
@@ -508,7 +490,7 @@ const Navbar = () => {
                         activeGroup.areas.map((area) => (
                           <Link
                             key={`${activeGroup.code}-${area.slug}`}
-                            href={`/locations/${area.slug}`}
+                            href={`/${area.slug}`}
                             className="block rounded-lg px-3 py-2 text-sm text-brand-gray-700 hover:bg-brand-gray-25"
                           >
                             {area.label}
@@ -711,7 +693,7 @@ const Navbar = () => {
                               group.areas.map((area) => (
                                 <Link
                                   key={`${group.code}-${area.slug}`}
-                                  href={`/locations/${area.slug}`}
+                                  href={`/${area.slug}`}
                                   onClick={() => setOpen(false)}
                                   className="block"
                                 >

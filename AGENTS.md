@@ -130,16 +130,19 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
 
 ## Locations menu (header)
 
-- The header "All Locations" menu is postcode → areas. The postcode column
-  comes from postcode-named location records; the areas under each code come
-  from each location's `servicePostcodes` (editable in Admin → Pages →
-  Locations, field "Postcodes served"). An area can serve several districts —
-  Barnet is listed under EN4 and EN5 and both links open the same page.
-- A district with no mapped area falls back to its own page, so nothing
-  becomes unreachable.
-- Areas with no postcode are listed under "Other areas".
-- `servicePostcodes` is normalised on create/update (uppercase, deduped,
-  UK district pattern) in `location.service.ts`.
+- The header "All Locations" menu is postcode → areas. Postcode is a button
+  (no URL); the right pane lists area names linking to their **root** page
+  `/<slug>` — never `/locations/<slug>`.
+- Destinations are published core pages (`pagecontents` type core, isActive).
+  An area is listed only when its root page exists: `servicePostcodes` is set
+  only on those location records.
+- Membership comes from `servicePostcodes` (Admin → Pages → Locations,
+  "Postcodes served"); an area can serve several districts — Barnet under EN4
+  and EN5, one page.
+- Enfield root restoration: `/bouncy-castles-hire-in-enfield` is the canonical
+  page (core record active); `/locations/bouncy-castles-hire-in-enfield` and
+  `/locations/en1` 301 to it. Other areas' old /locations pages stay live
+  until the separate redirect review.
 
 ## Order numbers
 
