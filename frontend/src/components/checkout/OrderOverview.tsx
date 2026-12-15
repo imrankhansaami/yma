@@ -113,6 +113,35 @@ export default function OrderOverview({
   const total =
     subTotal - couponValue + shipping + collectionFee + floorFee;
 
+  // "Your selections": the checkout choices that move the price, shown the
+  // moment each one is picked so the Total never jumps without explanation.
+  const stripFeeSuffix = (value: string) =>
+    String(value || "")
+      .replace(/\s*\((?:\+£\d+(?:\.\d+)?|Free)\)\s*$/i, "")
+      .trim();
+  const selections: { label: string; value: string; fee: number }[] = [];
+  if (deliveryTime) {
+    selections.push({
+      label: "Delivery time",
+      value: stripFeeSuffix(deliveryTime),
+      fee: shipping,
+    });
+  }
+  if (collectionTime) {
+    selections.push({
+      label: "Collection time",
+      value: stripFeeSuffix(collectionTime),
+      fee: collectionFee,
+    });
+  }
+  if (floorType) {
+    selections.push({
+      label: "Placement",
+      value: floorType,
+      fee: floorFee,
+    });
+  }
+
   const handleApplyCoupon = async () => {
     if (!couponInput.trim()) {
       toast.error("Please enter a promo code");
@@ -233,13 +262,28 @@ export default function OrderOverview({
             </span>
           </div>
 
-          {/* Outdoor Placement Fee (hard surface or artificial grass) */}
-          {floorFee > 0 && (
-            <div className="flex items-center justify-between">
-              <span className="text-ink-900">Outdoor Placement Fee</span>
-              <span className="font-medium text-brand-orange-500">
-                +£{floorFee}
-              </span>
+          {/* Your selections — price-affecting choices, updated live */}
+          {selections.length > 0 && (
+            <div>
+              <div className="mb-2 font-medium text-ink-900">
+                Your selections
+              </div>
+              <div className="space-y-2">
+                {selections.map((selection) => (
+                  <div
+                    key={selection.label}
+                    className="flex items-start justify-between gap-3"
+                  >
+                    <span className="text-ink-900">
+                      {selection.label}:{" "}
+                      <span className="text-gray-700">{selection.value}</span>
+                    </span>
+                    <span className="whitespace-nowrap font-medium text-brand-orange-500">
+                      {selection.fee > 0 ? `+£${selection.fee}` : "Free"}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

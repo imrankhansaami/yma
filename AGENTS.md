@@ -64,6 +64,14 @@ markup elsewhere.
   "Billed to" block.
 - Time windows in fee lines use the hyphen form: `Preferred Delivery Time
   (13-00)`.
+- Multi-day bookings: `price` is the per-day rate and the line total covers
+  every booked day (`price × quantity × days + extras`); the booking block
+  adds a **Rate: £X/day** row when the stay is longer than one day. The
+  checkout server computes the subtotal the same way (`quickCheckout`,
+  `createOrder` and the admin item update). Orders placed before this fix
+  stored a single-day subtotal — the invoice detects that (stored subtotal
+  matches the flat sum) and keeps printing them as charged, **do not reprice
+  them**.
 - One fee line per **charged** window; amounts are clamped to the stored
   `deliveryFee` so the printed lines always reconcile with the Total.
 - Totals block: every row **bold black**, a hairline between rows, a thick

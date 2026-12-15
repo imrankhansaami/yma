@@ -167,10 +167,11 @@ export const buildInvoiceModel = (order: IOrderDocument) => {
   // "Where" on the booking block is the delivery postcode.
   const where = addr.zipCode || addr.postcode || addr.location || "—";
 
-  const items = (order.items || []).map((item: any) => {
-    // `price` is the product only; add-ons ride on `extrasTotal` and are part
-    // of `subtotalAmount`. The row price carries both so the itemised rows add
-    // up to the invoiced total.
+  // `price` is the per-day rate; add-ons ride on `extrasTotal`. New orders
+  // store the full-stay subtotal (price × quantity × days). Orders placed
+  // before the multi-day fix hold a single-day subtotal, so their invoices
+  // keep reading the way they were charged.
+  const rawItems = (order.items || []).map((item: any) => {
     const extrasTotal = Number(
       item.extrasTotal ??
         (item.extras || []).reduce(
@@ -178,14 +179,12 @@ export const buildInvoiceModel = (order: IOrderDocument) => {
           0,
         ),
     );
-    const quantity = Number(item.quantity || 1);
-
     return {
       name: item.name || "Booking",
-      quantity,
+      quantity: Number(item.quantity || 1),
       unitPrice: Number(item.price || 0),
-      lineTotal: Number(item.price || 0) * quantity + extrasTotal,
       days: itemDays(item),
+      extrasTotal,
       startDate: formatShortDate(item.startDate),
       endDate: formatShortDate(item.endDate),
       where,
@@ -196,6 +195,38 @@ export const buildInvoiceModel = (order: IOrderDocument) => {
       })),
     };
   });
+
+  const invoicedSubtotal = Number(order.subtotalAmount || 0);
+  const flatSum = rawItems.reduce(
+    (s, it) => s + it.unitPrice * it.quantity + it.extrasTotal,
+    0,
+  );
+  const daySum = rawItems.reduce(
+    (s, it) => s + it.unitPrice * it.quantity * it.days + it.extrasTotal,
+    0,
+  );
+  const useDayPricing =
+    Math.abs(daySum - invoicedSubtotal) <= 0.01
+      ? true
+      : Math.abs(flatSum - invoicedSubtotal) <= 0.01
+        ? false
+        : Math.abs(daySum - invoicedSubtotal) <
+          Math.abs(flatSum - invoicedSubtotal);
+
+  const items = rawItems.map((it) => ({
+    name: it.name,
+    quantity: it.quantity,
+    unitPrice: it.unitPrice,
+    lineTotal:
+      it.unitPrice * it.quantity * (useDayPricing ? it.days : 1) +
+      it.extrasTotal,
+    days: it.days,
+    showRate: useDayPricing && it.days > 1,
+    startDate: it.startDate,
+    endDate: it.endDate,
+    where: it.where,
+    extras: it.extras,
+  }));
 
   // The charged delivery/collection money is stored as one figure
   // (`deliveryFee`). Work out which window caused it so the invoice can name
@@ -335,6 +366,7 @@ export const renderInvoiceBodyHtml = (order: IOrderDocument): string => {
           <tr><td class="k">Start date</td><td class="v">${esc(item.startDate)}</td></tr>
           <tr><td class="k">Finish date</td><td class="v">${esc(item.endDate)}</td></tr>
           <tr><td class="k">Days</td><td class="v">${item.days}</td></tr>
+          ${item.showRate ? `<tr><td class="k">Rate</td><td class="v">${money(item.unitPrice)}/day</td></tr>` : ""}
           <tr><td class="k">Where</td><td class="v">${esc(item.where)}</td></tr>
           ${
             item.extras.length
@@ -752,7 +784,10 @@ const drawInvoice = async (
     ) as string[];
     const extraCount = item.extras.length;
     const blockHeight =
-      5.5 + nameLines.length * 4.4 + (4 + extraCount) * 4.4 + 2.5;
+      5.5 +
+      nameLines.length * 4.4 +
+      (4 + extraCount + (item.showRate ? 1 : 0)) * 4.4 +
+      2.5;
 
     if (rowY + blockHeight > pageHeight - footerReserve) {
       doc.addPage();
@@ -787,6 +822,10 @@ const drawInvoice = async (
     dy += 4.4;
     detailLine("Days:", String(item.days), dy);
     dy += 4.4;
+    if (item.showRate) {
+      detailLine("Rate:", `${money2(item.unitPrice)}/day`, dy);
+      dy += 4.4;
+    }
 
     const postalLines = doc.splitTextToSize(
       item.where,

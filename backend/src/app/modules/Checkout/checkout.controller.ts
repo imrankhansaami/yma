@@ -1053,7 +1053,24 @@ export const quickCheckout = asyncHandler(
           extras,
           extrasTotal,
         });
-        subtotal += product.price * p.quantity + extrasTotal;
+
+        // `price` is the per-day rate, so a multi-day stay is charged for every
+        // booked day (the cart and the product page show the same figure).
+        let bookingDays = 1;
+        if (p.startDate) {
+          const startDay = new Date(p.startDate);
+          const endDay = p.endDate ? new Date(p.endDate) : startDay;
+          if (
+            !Number.isNaN(startDay.getTime()) &&
+            !Number.isNaN(endDay.getTime())
+          ) {
+            bookingDays = Math.max(
+              1,
+              Math.round((endDay.getTime() - startDay.getTime()) / 86400000) + 1,
+            );
+          }
+        }
+        subtotal += product.price * p.quantity * bookingDays + extrasTotal;
       }
 
       // 2. IDENTITY LOGIC (Detect if new user)

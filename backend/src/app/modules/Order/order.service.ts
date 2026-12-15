@@ -157,7 +157,18 @@ export const createOrder = async (
 
       // `stock` counts how many units exist; a booking holds a unit only for
       // its dates, so the quantity is not drawn down here.
-      const itemTotal = product.price;
+      // `price` is the per-day rate — charge every booked day (inclusive).
+      const startDate = item.startDate ? new Date(item.startDate) : undefined;
+      const endDate = item.endDate ? new Date(item.endDate) : undefined;
+      let bookingDays = 1;
+      if (startDate && !Number.isNaN(startDate.getTime())) {
+        const end = endDate && !Number.isNaN(endDate.getTime()) ? endDate : startDate;
+        bookingDays = Math.max(
+          1,
+          Math.round((end.getTime() - startDate.getTime()) / 86400000) + 1,
+        );
+      }
+      const itemTotal = product.price * bookingDays;
       subtotalAmount += itemTotal;
 
       processedItems.push({
@@ -165,8 +176,8 @@ export const createOrder = async (
         name: product.name,
         quantity: 1,
         price: product.price,
-        startDate: item.startDate ? new Date(item.startDate) : undefined,
-        endDate: item.endDate ? new Date(item.endDate) : undefined,
+        startDate,
+        endDate,
         hireOccasion: item.hireOccasion,
         keepOvernight: !!item.keepOvernight,
       });
@@ -840,7 +851,22 @@ export const updateOrder = async (
       const price = product ? product.price : item.price || 0;
       const name = product ? product.name : item.name || "Unknown Item";
 
-      const itemTotal = price * item.quantity;
+      // `price` is the per-day rate; the subtotal covers every booked day.
+      let bookingDays = 1;
+      if (item.startDate) {
+        const startDay = new Date(item.startDate);
+        const endDay = item.endDate ? new Date(item.endDate) : startDay;
+        if (
+          !Number.isNaN(startDay.getTime()) &&
+          !Number.isNaN(endDay.getTime())
+        ) {
+          bookingDays = Math.max(
+            1,
+            Math.round((endDay.getTime() - startDay.getTime()) / 86400000) + 1,
+          );
+        }
+      }
+      const itemTotal = price * item.quantity * bookingDays;
       newSubtotal += itemTotal;
 
       // Handle Overnight Fee
