@@ -331,7 +331,8 @@ export type DeliveryTimeOption = {
 };
 
 // Delivery: the free flexible window (9:00 AM – 12:00 PM) is the "standard"
-// entry; fixed times from 12:00 PM are £10 each, every 30 min to 7:00 PM.
+// entry; fixed times 9:30-11:30 AM and 12:00-7:00 PM are £10 each every 30 min
+// (9:00 AM is not a fixed slot — the free window already starts there).
 export const DELIVERY_TIME_OPTIONS: DeliveryTimeOption[] = (() => {
   const slots: DeliveryTimeOption[] = [
     {
@@ -343,8 +344,22 @@ export const DELIVERY_TIME_OPTIONS: DeliveryTimeOption[] = (() => {
       isFree: true,
     },
   ];
-  // Only the flexible window and the afternoon fixed times are offered; fixed
-  // morning slots were withdrawn on request.
+  // Fixed morning times (9:30-11:30 AM) are a guaranteed slot, so they carry the
+  // same £10 as the afternoon fixed times. 9:00 AM is not offered: the free
+  // window already starts there.
+  for (let h = 9; h <= 11; h++) {
+    for (let m = 0; m < 60; m += 30) {
+      if (h === 9 && m === 0) continue; // 9:00 AM stays free (window start)
+      const hourStr = h.toString().padStart(2, "0");
+      const minStr = m.toString().padStart(2, "0");
+      slots.push({
+        value: `${hourStr}:${minStr}`,
+        label: `${h}:${minStr} AM`,
+        fee: 10,
+        isFree: false,
+      });
+    }
+  }
   for (let h = 12; h <= 19; h++) {
     for (let m = 0; m < 60; m += 30) {
       if (h === 19 && m === 30) continue; // stop at 19:00

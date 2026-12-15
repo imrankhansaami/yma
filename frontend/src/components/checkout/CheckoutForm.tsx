@@ -776,8 +776,9 @@ export default function CheckoutForm({
                   Our standard delivery time is between 9:00 AM and 12:00 PM,
                   during which delivery is completely free. As we handle
                   multiple orders daily, our team follows a fixed delivery
-                  route. If you require a specific delivery time after
-                  12:00 PM, a £10 delivery fee will apply.
+                  route. If you require a specific delivery time — a fixed
+                  morning time (9:30–11:30 AM) or anything after 12:00 PM — a
+                  £10 delivery fee will apply.
                 </TooltipContent>
               </Tooltip>
             </div>
@@ -793,6 +794,11 @@ export default function CheckoutForm({
                 Select delivery time
               </option>
               <option>Standard delivery 9AM to 12PM (Free)</option>
+              <option>9:30 AM (+£10)</option>
+              <option>10:00 AM (+£10)</option>
+              <option>10:30 AM (+£10)</option>
+              <option>11:00 AM (+£10)</option>
+              <option>11:30 AM (+£10)</option>
               <option>12:00 PM (+£10)</option>
               <option>12:30 PM (+£10)</option>
               <option>1:00 PM (+£10)</option>
