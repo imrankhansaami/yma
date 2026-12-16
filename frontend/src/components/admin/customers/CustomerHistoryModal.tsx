@@ -1310,8 +1310,7 @@ export function CustomerHistoryModal({
                       disabled={isDisabledDate}
                       modifiers={{ booked: isBooked }}
                       modifiersClassNames={{
-                        booked:
-                          "opacity-40 relative data-[outside=true]:!text-muted-foreground",
+                        booked: "relative",
                       }}
                       className="font-inter border border-slate-200 rounded-xl p-3 [&_button[aria-selected='true']]:!bg-brand-orange-500 [&_button[aria-selected='true']]:!text-white [&_button[aria-selected='true']]:rounded-[8px]"
                       classNames={{

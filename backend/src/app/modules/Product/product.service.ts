@@ -105,41 +105,6 @@ export const collectBookedQuantities = async (
   return result;
 };
 
-/**
- * Drop products whose whole stock is booked for the range. Each product is a
- * single unit, so any overlapping booking makes it invisible.
- */
-const excludeFullyBookedProducts = async (
-  query: Record<string, any>,
-  bookedQuantityByProduct: Map<string, BookedSummary>,
-) => {
-  if (bookedQuantityByProduct.size === 0) return;
-
-  const candidateIds = Array.from(bookedQuantityByProduct.keys())
-    .filter((id) => Types.ObjectId.isValid(id))
-    .map((id) => new Types.ObjectId(id));
-  if (candidateIds.length === 0) return;
-
-  const stockDocs = await Product.find({ _id: { $in: candidateIds } })
-    .select("_id stock")
-    .lean();
-
-  const unavailableIds = stockDocs
-    .filter((doc: any) => {
-      const bookedQty = bookedQuantityByProduct.get(String(doc._id))?.quantity ?? 0;
-      const totalStock = Number(doc.stock) || 0;
-      return bookedQty >= totalStock;
-    })
-    .map((doc: any) => doc._id as Types.ObjectId);
-
-  if (unavailableIds.length > 0) {
-    query._id = {
-      ...(query._id || {}),
-      $nin: unavailableIds,
-    };
-  }
-};
-
 const toSlug = (value: string) => normalizeSlug(value);
 
 const escapeRegex = (value: string) =>
@@ -297,6 +262,14 @@ const flattenForUpdate = (obj: any, prefix = ""): any => {
 /* =========================
    GET BOOKED DATES FOR A SINGLE PRODUCT
 ========================= */
+
+/**
+ * Booked dates for a product, from BOTH sources that hold bookings: live
+ * Orders (any non-cancelled order, pending included) and synced Bookings.
+ * Every calendar day a booking covers is returned (inclusive start/end), so a
+ * multi-day stay blocks each of its days. This is the same rule the checkout
+ * uses to refuse a double booking.
+ */
 const getBookedDatesForProduct = async (productId: string): Promise<any[]> => {
   try {
     if (!Types.ObjectId.isValid(productId)) {
@@ -305,77 +278,69 @@ const getBookedDatesForProduct = async (productId: string): Promise<any[]> => {
 
     const objectId = new Types.ObjectId(productId);
 
-    const bookings = await Booking.find({
-      "items.product": objectId,
-      status: { $nin: ["cancelled", "completed"] },
-    })
-      .select("bookingNumber status bookedDates items startDate endDate")
-      .lean();
+    const [orders, bookings] = await Promise.all([
+      Order.find({
+        status: { $nin: ["cancelled"] },
+        "items.product": objectId,
+      })
+        .select("orderNumber status items")
+        .lean(),
+      Booking.find({
+        "items.product": objectId,
+        status: { $nin: ["cancelled", "completed"] },
+      })
+        .select("bookingNumber status items")
+        .lean(),
+    ]);
 
-    if (!bookings || bookings.length === 0) {
-      return [];
-    }
+    const bookedDates: any[] = [];
+    const seen = new Set<string>();
 
-    const bookedDates = [];
+    const addDoc = (doc: any, source: "order" | "booking") => {
+      (doc.items || []).forEach((item: any, itemIndex: number) => {
+        if (!item || String(item.product) !== productId) return;
+        const start = item.startDate ? new Date(item.startDate) : null;
+        const endRaw = item.endDate ? new Date(item.endDate) : start;
+        if (!start || Number.isNaN(start.getTime())) return;
+        const end =
+          endRaw && !Number.isNaN(endRaw.getTime()) ? endRaw : start;
 
-    for (const booking of bookings) {
-      if (booking.bookedDates && Array.isArray(booking.bookedDates)) {
-        for (const bd of booking.bookedDates) {
-          const item = booking.items?.find(
-            (item, index) => index === bd.itemIndex,
-          );
+        // Inclusive: every calendar day in the stay is blocked. Dates are held
+        // at UTC midnight (YYYY-MM-DD -> new Date(...)), so walk in UTC to stay
+        // independent of the server's timezone.
+        const first = Date.UTC(
+          start.getUTCFullYear(),
+          start.getUTCMonth(),
+          start.getUTCDate(),
+        );
+        const last = Date.UTC(
+          end.getUTCFullYear(),
+          end.getUTCMonth(),
+          end.getUTCDate(),
+        );
 
-          if (item && item.product.toString() === productId) {
-            bookedDates.push({
-              date: bd.date,
-              bookingId: booking._id,
-              bookingNumber: booking.bookingNumber,
-              status: booking.status,
-              quantity: bd.quantity || item.quantity || 0,
-              itemIndex: bd.itemIndex,
-            });
-          }
+        for (let t = first; t <= last; t += 86400000) {
+          const date = new Date(t);
+          const key = `${date.toISOString().slice(0, 10)}-${String(doc._id)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          bookedDates.push({
+            date,
+            bookingId: doc._id,
+            bookingNumber: doc.bookingNumber || doc.orderNumber || "",
+            status: doc.status,
+            quantity: Number(item.quantity) || 1,
+            itemIndex,
+            source,
+          });
         }
-      } else {
-        for (const item of booking.items || []) {
-          if (item.product.toString() === productId) {
-            const start = new Date(item.startDate);
-            const end = new Date(item.endDate);
-            const duration = Math.ceil(
-              (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
-            );
+      });
+    };
 
-            for (let i = 0; i < duration; i++) {
-              const date = new Date(start);
-              date.setDate(date.getDate() + i);
+    orders.forEach((order) => addDoc(order, "order"));
+    bookings.forEach((booking) => addDoc(booking, "booking"));
 
-              bookedDates.push({
-                date,
-                bookingId: booking._id,
-                bookingNumber: booking.bookingNumber,
-                status: booking.status,
-                quantity: item.quantity || 0,
-              });
-            }
-          }
-        }
-      }
-    }
-
-    const uniqueDates = [];
-    const seen = new Set();
-
-    for (const bd of bookedDates) {
-      const key = `${
-        bd.date.toISOString().split("T")[0]
-      }-${bd.bookingId.toString()}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueDates.push(bd);
-      }
-    }
-
-    return uniqueDates.sort(
+    return bookedDates.sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
   } catch (error) {
@@ -390,140 +355,19 @@ const getBookedDatesForProduct = async (productId: string): Promise<any[]> => {
 export const getBookedDatesForProducts = async (
   productIds: string[],
 ): Promise<{ [productId: string]: any[] }> => {
-  try {
-    if (!productIds || productIds.length === 0) {
-      return {};
+  const result: { [productId: string]: any[] } = {};
+  if (!productIds || productIds.length === 0) return result;
+
+  for (const productId of productIds) {
+    try {
+      result[productId] = await getBookedDatesForProduct(productId);
+    } catch (err) {
+      console.error(`Error getting dates for product ${productId}:`, err);
+      result[productId] = [];
     }
-
-    const objectIds = productIds
-      .filter((id) => Types.ObjectId.isValid(id))
-      .map((id) => new Types.ObjectId(id));
-
-    if (objectIds.length === 0) {
-      return {};
-    }
-
-    const aggregation = await Booking.aggregate([
-      {
-        $match: {
-          "items.product": { $in: objectIds },
-          status: { $nin: ["cancelled", "completed"] },
-        },
-      },
-      { $unwind: "$items" },
-      {
-        $match: {
-          "items.product": { $in: objectIds },
-        },
-      },
-      {
-        $project: {
-          bookingId: "$_id",
-          bookingNumber: 1,
-          status: 1,
-          createdAt: 1,
-          productId: "$items.product",
-          quantity: "$items.quantity",
-          startDate: "$items.startDate",
-          endDate: "$items.endDate",
-          bookedDates: {
-            $cond: {
-              if: { $isArray: "$bookedDates" },
-              then: "$bookedDates",
-              else: [],
-            },
-          },
-        },
-      },
-      { $unwind: { path: "$bookedDates", preserveNullAndEmptyArrays: true } },
-      {
-        $addFields: {
-          effectiveDate: {
-            $cond: {
-              if: { $ne: ["$bookedDates.date", null] },
-              then: "$bookedDates.date",
-              else: "$startDate",
-            },
-          },
-          effectiveQuantity: {
-            $cond: {
-              if: { $ne: ["$bookedDates.quantity", null] },
-              then: "$bookedDates.quantity",
-              else: "$quantity",
-            },
-          },
-        },
-      },
-      {
-        $group: {
-          _id: "$productId",
-          bookedDates: {
-            $push: {
-              bookingId: "$bookingId",
-              bookingNumber: "$bookingNumber",
-              status: "$status",
-              date: "$effectiveDate",
-              quantity: "$effectiveQuantity",
-            },
-          },
-        },
-      },
-    ]);
-
-    const result: { [productId: string]: any[] } = {};
-
-    aggregation.forEach((item) => {
-      const productId = item._id.toString();
-
-      const datesMap = new Map();
-
-      item.bookedDates.forEach((bd: any) => {
-        if (!bd.date) return;
-
-        const dateStr = bd.date.toISOString().split("T")[0];
-        const key = `${dateStr}-${bd.bookingId}`;
-
-        if (!datesMap.has(key)) {
-          datesMap.set(key, {
-            date: bd.date,
-            bookingId: bd.bookingId,
-            bookingNumber: bd.bookingNumber,
-            status: bd.status,
-            quantity: 0,
-          });
-        }
-
-        datesMap.get(key).quantity += bd.quantity || 0;
-      });
-
-      result[productId] = Array.from(datesMap.values()).sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-      );
-    });
-
-    productIds.forEach((id) => {
-      if (!result[id]) {
-        result[id] = [];
-      }
-    });
-
-    return result;
-  } catch (error) {
-    console.error("Error in getBookedDatesForProducts:", error);
-
-    const result: { [productId: string]: any[] } = {};
-
-    for (const productId of productIds) {
-      try {
-        result[productId] = await getBookedDatesForProduct(productId);
-      } catch (err) {
-        console.error(`Error getting dates for product ${productId}:`, err);
-        result[productId] = [];
-      }
-    }
-
-    return result;
   }
+
+  return result;
 };
 
 /* =========================
@@ -544,58 +388,32 @@ const getProductAvailability = async (
     const product = await Product.findById(productId).select("stock").lean();
     const totalStock = product?.stock || 0;
 
-    const startDate = new Date();
-    const endDate = new Date();
-    endDate.setDate(endDate.getDate() + daysAhead);
-
-    const bookings = await Booking.find({
-      "items.product": new Types.ObjectId(productId),
-      status: { $nin: ["cancelled", "completed"] },
-      $or: [
-        { "items.startDate": { $lte: endDate } },
-        { "items.endDate": { $gte: startDate } },
-      ],
-    })
-      .select("items bookedDates")
-      .lean();
+    // Same source the calendar uses: live Orders + synced Bookings.
+    const booked = await getBookedDatesForProduct(productId);
+    const keyOf = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate(),
+      ).padStart(2, "0")}`;
+    const bookedByDay = new Map<string, number>();
+    for (const entry of booked) {
+      const d = new Date(entry.date);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = keyOf(d);
+      bookedByDay.set(key, (bookedByDay.get(key) || 0) + (Number(entry.quantity) || 0));
+    }
 
     const availability = [];
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
 
     for (let i = 0; i < daysAhead; i++) {
-      const currentDate = new Date();
+      const currentDate = new Date(base);
       currentDate.setDate(currentDate.getDate() + i);
-      currentDate.setHours(0, 0, 0, 0);
-
-      let bookedQuantity = 0;
-
-      bookings.forEach((booking) => {
-        if (booking.bookedDates && booking.bookedDates.length > 0) {
-          booking.bookedDates.forEach((bd) => {
-            const bookedDate = new Date(bd.date);
-            bookedDate.setHours(0, 0, 0, 0);
-
-            if (bookedDate.getTime() === currentDate.getTime()) {
-              bookedQuantity += bd.quantity || 0;
-            }
-          });
-        } else {
-          booking.items?.forEach((item) => {
-            if (item.product.toString() === productId) {
-              const itemStart = new Date(item.startDate);
-              itemStart.setHours(0, 0, 0, 0);
-              const itemEnd = new Date(item.endDate);
-              itemEnd.setHours(23, 59, 59, 999);
-
-              if (currentDate >= itemStart && currentDate <= itemEnd) {
-                bookedQuantity += item.quantity || 0;
-              }
-            }
-          });
-        }
-      });
+      const key = keyOf(currentDate);
+      const bookedQuantity = bookedByDay.get(key) || 0;
 
       availability.push({
-        date: currentDate.toISOString().split("T")[0],
+        date: key,
         isAvailable: bookedQuantity < totalStock,
         bookedQuantity,
         availableQuantity: totalStock - bookedQuantity,
@@ -762,12 +580,6 @@ export const getAllProducts = async (
     query.availableFrom = { $lte: effectiveEndDate };
     query.availableUntil = { $gte: effectiveStartDate };
 
-    const bookedForRange = await collectBookedQuantities(
-      effectiveStartDate,
-      effectiveEndDate,
-    );
-    await excludeFullyBookedProducts(query, bookedForRange);
-
     if (!showAll) {
       query.stock = { $gt: 0 };
     }
@@ -775,13 +587,11 @@ export const getAllProducts = async (
     const nowAvailability = getAvailableProductFilter();
     query.availableFrom = nowAvailability.availableFrom;
     query.availableUntil = nowAvailability.availableUntil;
-
-    // No dates were picked: hide the products whose booked range covers today,
-    // so a booked product stays off the storefront while its dates run.
-    const today = dayBounds();
-    const bookedToday = await collectBookedQuantities(today.start, today.end);
-    await excludeFullyBookedProducts(query, bookedToday);
   }
+
+  // Booked products stay in the catalogue for every date: their booked days are
+  // blocked and marked on the calendar the customer picks from (the product
+  // payload's `bookedDates`), so other days remain bookable.
 
   // 6. Execution
   const skip = (page - 1) * limit;

@@ -11,6 +11,12 @@ import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+// DayPicker is generic over its mode (single/range/multiple). The wrapper
+// forwards whatever the caller passes, plus its own onSelect guard, so use an
+// untyped handle for JSX to avoid the union rejecting the merged props.
+const DayPickerAny = DayPicker as unknown as React.ComponentType<any>;
 
 function Calendar({
   className,
@@ -32,8 +38,44 @@ function Calendar({
       : [props.disabled, { before: today }]
     : { before: today };
 
+  // When the calendar marks booked days (modifiers.booked), a range selection
+  // may not span one of them — ignore the pick and tell the customer, so they
+  // don't end up choosing dates that include a booked day.
+  const bookedMatcher = (props as any).modifiers?.booked as
+    | ((date: Date) => boolean)
+    | undefined;
+  const userOnSelect = (props as any).onSelect;
+  const guardedOnSelect = React.useMemo(() => {
+    if (!bookedMatcher || typeof userOnSelect !== "function") {
+      return userOnSelect;
+    }
+    return (value: any, ...rest: any[]) => {
+      const from = value && typeof value === "object" ? value.from : undefined;
+      const to = value && typeof value === "object" ? value.to : undefined;
+      if (from) {
+        const cursor = new Date(from);
+        const end = to || from;
+        let includesBooked = false;
+        while (cursor <= end) {
+          if (bookedMatcher(new Date(cursor))) {
+            includesBooked = true;
+            break;
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        if (includesBooked) {
+          toast.error(
+            "Some of the dates you selected are already booked. Please choose other dates.",
+          );
+          return;
+        }
+      }
+      userOnSelect(value, ...rest);
+    };
+  }, [bookedMatcher, userOnSelect]);
+
   return (
-    <DayPicker
+    <DayPickerAny
       showOutsideDays={showOutsideDays}
       className={cn(
         "bg-background group/calendar p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
@@ -51,8 +93,8 @@ function Calendar({
         // Use date-fns (deterministic, bundled locale) instead of
         // toLocaleString, whose output depends on the runtime locale/timezone
         // and causes SSR/client hydration mismatches.
-        formatCaption: (date) => format(date, "MMM yyyy"),
-        formatMonthDropdown: (date) => format(date, "MMM"),
+        formatCaption: (date: Date) => format(date, "MMM yyyy"),
+        formatMonthDropdown: (date: Date) => format(date, "MMM"),
         ...formatters,
       }}
       classNames={{
@@ -143,7 +185,7 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Root: ({ className, rootRef, ...props }) => {
+        Root: ({ className, rootRef, ...props }: any) => {
           return (
             <div
               data-slot="calendar"
@@ -153,7 +195,7 @@ function Calendar({
             />
           );
         },
-        Chevron: ({ className, orientation, ...props }) => {
+        Chevron: ({ className, orientation, ...props }: any) => {
           if (orientation === "left") {
             return (
               <ChevronLeftIcon className={cn("size-4", className)} {...props} />
@@ -174,7 +216,7 @@ function Calendar({
           );
         },
         DayButton: CalendarDayButton,
-        WeekNumber: ({ children, ...props }) => {
+        WeekNumber: ({ children, ...props }: any) => {
           return (
             <td {...props}>
               <div className="flex size-(--cell-size) items-center justify-center text-center">
@@ -187,6 +229,7 @@ function Calendar({
       }}
       {...props}
       disabled={disabledMatchers}
+      onSelect={guardedOnSelect as any}
     />
   );
 }
@@ -234,7 +277,11 @@ function CalendarDayButton({
         "group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px]",
         "data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-l-md data-[range-start=true]:rounded-r-none",
         "[&>span]:text-xs [&>span]:opacity-70",
-        modifiers.disabled ? "text-muted-foreground opacity-50" : "",
+        modifiers.booked
+          ? "!bg-red-100 !text-red-600 !opacity-100 !font-semibold !rounded-full cursor-not-allowed hover:!bg-red-100"
+          : modifiers.disabled
+            ? "text-muted-foreground opacity-50"
+            : "",
         defaultClassNames.day,
         className,
       )}

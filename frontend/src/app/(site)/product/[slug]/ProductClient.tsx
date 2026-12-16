@@ -971,33 +971,33 @@ export default function ProductClient({
                           This item is a single unit and is out with another
                           customer
                           {bookedUntilLabel ? ` until ${bookedUntilLabel}` : ""}.
-                          It cannot be booked for now.
+                          Booked dates are marked on the calendar — pick any
+                          other date to book.
                         </div>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="flex
-                          w-full h-10 sm:h-12
-                          rounded-full
-                          bg-brand-orange-500
-                          text-white font-semibold
-                          items-center justify-center gap-2
-                          text-[14px] sm:text-[16px]
-                          border border-white
-                          shadow-[0_2px_6px_var(--alpha-black-15)]
-                          enabled:hover:bg-brand-orange-450
-                          disabled:bg-brand-gray-150
-                          disabled:text-brand-ink-900/60
-                          disabled:cursor-not-allowed
-                          transition-all duration-200"
-                        onClick={onBook}
-                        disabled={!dateRange?.from || !product || !hasPrice}
-                      >
-                        Book Product
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    )}
+                    ) : null}
+                    <button
+                      type="button"
+                      className="flex
+                        w-full h-10 sm:h-12
+                        rounded-full
+                        bg-brand-orange-500
+                        text-white font-semibold
+                        items-center justify-center gap-2
+                        text-[14px] sm:text-[16px]
+                        border border-white
+                        shadow-[0_2px_6px_var(--alpha-black-15)]
+                        enabled:hover:bg-brand-orange-450
+                        disabled:bg-brand-gray-150
+                        disabled:text-brand-ink-900/60
+                        disabled:cursor-not-allowed
+                        transition-all duration-200"
+                      onClick={onBook}
+                      disabled={!dateRange?.from || !product || !hasPrice}
+                    >
+                      Book Product
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
                   </div>
                 </CardContent>
               </Card>

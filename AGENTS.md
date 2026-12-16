@@ -172,6 +172,21 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
   that normaliser, or the menu silently sees nothing ("No locations
   available").
 
+## Availability & calendars
+
+- A product booked for a date stays **in the catalogue**; its booked dates are
+  blocked and shown **red (soft red circle)** on every product calendar —
+  product page, catalog card quick-date picker, cart add-ons, admin customer
+  history. Do not hide booked products from the catalogue list or the product
+  page's Book button.
+- Booked dates come from **Orders (status ≠ cancelled — pending included) AND
+  Bookings (status ≠ cancelled/completed)**, every day of a stay inclusive
+  (`getBookedDatesForProduct` in `product.service.ts`, used by the product
+  payload and `getProductAvailability`). The checkout's double-booking check
+  uses the same two collections (`collectBookedQuantities`).
+- The shared `Calendar` (`components/ui/calendar.tsx`) paints `modifiers.booked`
+  red and refuses a range selection that spans a booked day (toast).
+
 ## Order numbers
 
 4-digit sequential (first was 1000) via the `counters` collection doc
