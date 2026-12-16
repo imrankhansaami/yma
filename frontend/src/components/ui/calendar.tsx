@@ -67,6 +67,12 @@ function Calendar({
           toast.error(
             "Some of the dates you selected are already booked. Please choose other dates.",
           );
+          // Start a fresh selection from the day just clicked, so the previous
+          // start date does not keep blocking the next pick.
+          const trigger = rest[0] instanceof Date ? rest[0] : null;
+          if (trigger) {
+            userOnSelect({ from: trigger, to: undefined }, ...rest);
+          }
           return;
         }
       }
