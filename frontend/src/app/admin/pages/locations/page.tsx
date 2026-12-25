@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowRight, Copy, Plus, X } from "lucide-react";
+import { ArrowRight, Copy, Plus, Trash2, X } from "lucide-react";
 
 import api from "@/api/api";
+import { deletePageContent, getPageContentByKey } from "@/services/pageContent.service";
 import { useAdminToast } from "@/components/ui/admin-toast";
+import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 
 type AdminLocation = {
   _id: string;
@@ -37,6 +39,46 @@ export default function LocationPagesAdmin() {
   const [place, setPlace] = useState("");
   const [code, setCode] = useState("");
   const [slug, setSlug] = useState("");
+
+  // Page deletion
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    slug: string;
+    name: string;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const openDeleteLocation = (loc: AdminLocation) => {
+    setPendingDelete({
+      slug: loc.slug || "",
+      name: loc.place ? `${loc.place} (${loc.name ?? ""})` : loc.name ?? "",
+    });
+    setDeleteOpen(true);
+  };
+
+  const handleDeleteLocation = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    try {
+      const content = await getPageContentByKey("location", pendingDelete.slug);
+      if (content?._id) {
+        await deletePageContent(content._id);
+      }
+      notify({
+        title: "Page deleted",
+        message: `"${pendingDelete.name}" was removed.`,
+      });
+      setDeleteOpen(false);
+      setPendingDelete(null);
+      queryClient.invalidateQueries({ queryKey: ["locations"] });
+    } catch (error: any) {
+      const message =
+        error?.response?.data?.message || "Unable to delete page";
+      notify({ title: "Delete failed", message, variant: "error" });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const openDuplicate = (loc: AdminLocation) => {
     setSource(loc);
@@ -142,6 +184,17 @@ export default function LocationPagesAdmin() {
               >
                 <ArrowRight className="h-4 w-4 text-slate-400" />
               </Link>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openDeleteLocation(loc);
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                title="Delete this page"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
             </div>
           ))}
         </div>
@@ -242,6 +295,16 @@ export default function LocationPagesAdmin() {
           </div>
         </div>
       ) : null}
+
+      <ConfirmDeleteModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete Page"
+        itemLabel={pendingDelete?.name || "this page"}
+        confirmLabel="Delete Page"
+        isLoading={isDeleting}
+        onConfirm={handleDeleteLocation}
+      />
     </div>
   );
 }

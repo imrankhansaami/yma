@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { getAllPageContent, PageContent } from "@/services/pageContent.service";
-import { ArrowRight, EyeOff, Search } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  deletePageContent,
+  getAllPageContent,
+  PageContent,
+} from "@/services/pageContent.service";
+import { ArrowRight, EyeOff, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import { useAdminToast } from "@/components/ui/admin-toast";
 
 /** Pages that are built into the site and can always be edited. */
 const BUILT_IN = [
@@ -18,6 +24,45 @@ const BUILT_IN = [
 
 export default function CorePagesAdmin() {
   const [search, setSearch] = useState("");
+  const queryClient = useQueryClient();
+  const { notify } = useAdminToast();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    key: string;
+    title: string;
+    id: string;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const openDelete = (page: {
+    key: string;
+    title: string;
+    id: string;
+  }) => {
+    setPendingDelete(page);
+    setDeleteOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    try {
+      await deletePageContent(pendingDelete.id);
+      notify({
+        title: "Page deleted",
+        message: `"${pendingDelete.title}" was removed.`,
+      });
+      setDeleteOpen(false);
+      setPendingDelete(null);
+      queryClient.invalidateQueries({ queryKey: ["pageContent", "core"] });
+    } catch (error: any) {
+      const message =
+        error?.response?.data?.message || "Unable to delete page";
+      notify({ title: "Delete failed", message, variant: "error" });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const { data: pageContents = [] } = useQuery<PageContent[]>({
     queryKey: ["pageContent", "core"],
@@ -33,6 +78,7 @@ export default function CorePagesAdmin() {
       title: contentMap.get(page.key)?.title?.trim() || page.title,
       path: page.path,
       record: contentMap.get(page.key),
+      isBuiltIn: true,
     }));
 
     // Everything imported or created on the fly (the area landing pages, About
@@ -45,6 +91,7 @@ export default function CorePagesAdmin() {
         title: p.title?.trim() || p.pageKey,
         path: `/${p.pageKey}`,
         record: p,
+        isBuiltIn: false,
       }));
 
     return [...builtIn, ...extra];
@@ -82,35 +129,54 @@ export default function CorePagesAdmin() {
 
       <div className="space-y-3">
         {visible.map((page) => (
-          <Link
-            key={page.key}
-            href={`/admin/pages/core/${page.key}`}
-            className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 hover:shadow-sm transition-all"
-          >
-            <div className="min-w-0">
-              <h3 className="flex items-center gap-2 text-sm font-medium text-brand-black-950">
-                <span className="truncate">{page.title}</span>
-                {page.record && page.record.isActive === false ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                    <EyeOff className="h-3 w-3" />
-                    Hidden
-                  </span>
-                ) : null}
-              </h3>
-              <p className="mt-1 truncate text-xs text-slate-500">
-                {page.path} &middot;{" "}
-                {page.record ? (
-                  <span className="text-green-600">
-                    {page.record.sections?.length || 0} section
-                    {(page.record.sections?.length || 0) === 1 ? "" : "s"}
-                  </span>
-                ) : (
-                  <span className="text-amber-600">Using defaults</span>
-                )}
-              </p>
-            </div>
-            <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
-          </Link>
+          <>
+            <Link
+              key={page.key}
+              href={`/admin/pages/core/${page.key}`}
+              className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 hover:shadow-sm transition-all"
+            >
+              <div className="min-w-0">
+                <h3 className="flex items-center gap-2 text-sm font-medium text-brand-black-950">
+                  <span className="truncate">{page.title}</span>
+                  {page.record && page.record.isActive === false ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                      <EyeOff className="h-3 w-3" />
+                      Hidden
+                    </span>
+                  ) : null}
+                </h3>
+                <p className="mt-1 truncate text-xs text-slate-500">
+                  {page.path} &middot;{" "}
+                  {page.record ? (
+                    <span className="text-green-600">
+                      {page.record.sections?.length || 0} section
+                      {(page.record.sections?.length || 0) === 1 ? "" : "s"}
+                    </span>
+                  ) : (
+                    <span className="text-amber-600">Using defaults</span>
+                  )}
+                </p>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </Link>
+            {!page.isBuiltIn && page.record && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openDelete({
+                    key: page.key,
+                    title: page.title,
+                    id: page.record!._id,
+                  });
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                title="Delete this page"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
+            )}
+          </>
         ))}
         {visible.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -118,6 +184,16 @@ export default function CorePagesAdmin() {
           </p>
         ) : null}
       </div>
+
+      <ConfirmDeleteModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete Page"
+        itemLabel={pendingDelete?.title || "this page"}
+        confirmLabel="Delete Page"
+        isLoading={isDeleting}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }
