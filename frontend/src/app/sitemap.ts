@@ -236,8 +236,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.82,
   }));
 
+  // Core pages for areas are served under /locations/<slug> (the root URL
+  // 301s there), so they are listed at that address; core pages that are not
+  // locations keep their root URL.
+  const locationSlugs = new Set(locations.map((location) => location.slug));
   const cmsPages: MetadataRoute.Sitemap = corePages.map((page) => ({
-    url: `${BASE_URL}/${page.key}`,
+    url: locationSlugs.has(page.key)
+      ? `${BASE_URL}/locations/${page.key}`
+      : `${BASE_URL}/${page.key}`,
     lastModified: page.updatedAt ? new Date(page.updatedAt) : new Date(),
     changeFrequency: "monthly" as const,
     priority: 0.7,

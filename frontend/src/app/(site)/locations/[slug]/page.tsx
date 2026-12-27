@@ -2,13 +2,16 @@ import ReserveNowBtn from "@/components/common/btn/ReserveNowBtn";
 import CtaReadySection from "@/components/sections/CtaReadySection";
 import DynamicOneStopPartyShop from "@/components/sections/DynamicOneStopPartyShop";
 import { BreadcrumbJsonLd } from "@/components/seo/JsonLd";
-import { Home } from "lucide-react";
+import { ChevronRight, Home } from "lucide-react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 
 import LocationDetailClient from "./LocationDetailClient";
 import WhatsappBtn from "@/components/common/btn/WhatsappBtn";
 import { RichText } from "@/components/common/RichText";
+import { CmsJsonLd } from "@/components/common/CmsJsonLd";
+import { CmsSections } from "@/components/common/CmsSections";
 import {
   LocationBodyBlock,
   LocationHeroBlock,
@@ -33,7 +36,7 @@ import { fetchPageContent } from "@/lib/pageContent";
 import { PageBlocks } from "@/components/blocks/PageBlocks";
 import { MapBlock } from "@/components/blocks/MapBlock";
 import { BlockStyleScope } from "@/components/blocks/BlockStyleScope";
-import { Copy } from "@/components/blocks/Copy";
+import { Copy, isEmptyCopy } from "@/components/blocks/Copy";
 
 type Params = { slug: string };
 type ApiLocation = {
@@ -198,17 +201,81 @@ export async function generateMetadata({
     resolvedLocation?.place,
   );
 
-  const defaults = await getSeoDefaults();
+  const [coreCms, defaults] = await Promise.all([
+    fetchPageContent("core", canonicalSlug),
+    getSeoDefaults(),
+  ]);
+
+  // Area pages with a published core record serve that core content at this
+  // URL (the root URL 301s here), so their metadata comes from the core page
+  // and keeps today's wording — only the canonical moves under /locations.
+  if (coreCms) {
+    const heading = coreCms.title?.trim() || locationName;
+    const coreTitle = buildSeoTitle(
+      coreCms.metaTitle?.trim() || heading,
+      defaults.siteName,
+    );
+    const coreDescription =
+      coreCms.metaDescription?.trim() ||
+      `${heading} from YMA Bouncy Castles — safe, PIPA-tested inflatables delivered and set up by our own team.`;
+    const coreCanonical = joinCanonicalPath(["locations", canonicalSlug]);
+
+    return {
+      title: { absolute: coreTitle },
+      description: coreDescription,
+      keywords: (coreCms.metaKeywords || "")
+        .split(",")
+        .map((k) => k.trim())
+        .filter(Boolean),
+      authors: [{ name: defaults.siteName }],
+      creator: defaults.siteName,
+      publisher: defaults.siteName,
+      applicationName: defaults.siteName,
+      category: "Locations",
+      referrer: "origin-when-cross-origin",
+      alternates: { canonical: coreCanonical },
+      openGraph: {
+        title: coreTitle,
+        description: coreDescription,
+        url: `${defaults.defaultCanonicalBaseUrl}${coreCanonical}`,
+        type: "website",
+        siteName: defaults.siteName,
+        locale: "en_GB",
+        images: [
+          {
+            url: "/og-image.jpg",
+            width: 1200,
+            height: 630,
+            alt: heading,
+          },
+        ],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: coreTitle,
+        description: coreDescription,
+        images: ["/og-image.jpg"],
+      },
+    };
+  }
+
   const metaCode = locationQueryValue(resolvedLocation?.name, canonicalSlug);
+  // Editor leftovers like "<p></p>" count as empty here too, so junk never
+  // reaches <title> or the meta description.
+  const savedMetaTitle = resolvedLocation?.metaTitle || "";
   const title = substituteLocationCode(
-    resolvedLocation?.metaTitle || `Bouncy Castles Hire in ${locationName}`,
+    isEmptyCopy(savedMetaTitle)
+      ? `Bouncy Castles Hire in ${locationName}`
+      : savedMetaTitle,
     [metaCode],
     locationName,
   );
   const seoTitle = buildSeoTitle(title, defaults.siteName);
+  const savedMetaDescription = resolvedLocation?.metaDescription || "";
   const description = substituteLocationCode(
-    resolvedLocation?.metaDescription ||
-      `Premium bouncy castle hire in ${locationName}. Book inflatables, soft play, and party rentals with fast delivery.`,
+    isEmptyCopy(savedMetaDescription)
+      ? `Premium bouncy castle hire in ${locationName}. Book inflatables, soft play, and party rentals with fast delivery.`
+      : savedMetaDescription,
     [metaCode],
     locationName,
   );
@@ -313,12 +380,57 @@ export default async function LocationDetailPage({
     resolvedLocation?.slugAliases,
     resolvedLocation?.place,
   );
+
+  // Area pages with a published core record serve that core record's content
+  // at this URL — the root URL 301s here, so visitors keep seeing exactly the
+  // wording they see today (Admin → Pages → Core Pages remains the source).
+  // Only locations without an active core record (e.g. a converted area whose
+  // core page is off) fall through to the location-page rendering below.
+  const coreCms = await fetchPageContent("core", canonicalSlug);
+  if (coreCms) {
+    const heading = coreCms.title?.trim() || locationName;
+    const showCatalogue = canonicalSlug.startsWith("bouncy-castles-hire");
+
+    return (
+      <main className="cms-page bg-white text-brand-ink-900 font-inter mt-16 md:mt-28">
+        <CmsJsonLd
+          jsonLd={coreCms.customJsonLd}
+          id={`custom-jsonld-${canonicalSlug}`}
+        />
+
+        <div className="mx-auto w-full max-w-[1100px] px-4 sm:px-6 py-10 sm:py-14">
+          <div className="flex items-center gap-2 text-[13px] text-brand-gray-600">
+            <Link href="/" className="hover:text-brand-ink-900">
+              <Home className="h-4 w-4" />
+            </Link>
+            <ChevronRight className="h-4 w-4 text-brand-gray-300" />
+            <span className="text-[14px]">{heading}</span>
+          </div>
+
+          <h1 className="mt-5 font-inter font-semibold text-[26px] sm:text-[32px] md:text-[36px] leading-tight text-brand-ink-900">
+            {heading}
+          </h1>
+
+          <CmsSections
+            sections={coreCms.sections}
+            className="w-full pt-8 pb-2 font-inter"
+          />
+        </div>
+
+        {showCatalogue ? <DynamicOneStopPartyShop /> : null}
+
+        <CtaReadySection />
+      </main>
+    );
+  }
+
   const locationQuery = locationQueryValue(resolvedLocation?.name, canonicalSlug);
 
   // The H1: an override typed in the admin wins, otherwise the automatic one.
+  const savedHeading = String(resolvedLocation?.heading || "").trim();
   const pageHeading =
     substituteLocationCode(
-      String(resolvedLocation?.heading || "").trim(),
+      isEmptyCopy(savedHeading) ? "" : savedHeading,
       [locationQuery],
       locationName,
     ) || `Bouncy Castles Hire in ${locationName}`;
@@ -333,15 +445,21 @@ export default async function LocationDetailPage({
       : 12;
   const defaults = await getSeoDefaults();
 
-  // CMS-managed copy (edited in Admin → Pages → Locations).
+  // CMS-managed copy (edited in Admin → Pages → Locations). Editor
+  // leftovers like "<p></p><p><br></p>" count as empty, so the default
+  // line still applies — otherwise the page renders a blank block (a gap
+  // under the H1) instead of the description every other location shows.
+  const savedDescription = resolvedLocation?.description?.trim() || "";
   const locationDescription = substituteLocationCode(
-    resolvedLocation?.description?.trim() ||
-      `Premium bouncy castle hire in ${locationName}, delivered on time and loved by kids and adults alike.`,
+    isEmptyCopy(savedDescription)
+      ? `Premium bouncy castle hire in ${locationName}, delivered on time and loved by kids and adults alike.`
+      : savedDescription,
     [locationQuery],
     locationName,
   );
+  const savedContent = resolvedLocation?.content?.trim() || "";
   const locationContentHtml = substituteLocationCode(
-    resolvedLocation?.content?.trim() || "",
+    isEmptyCopy(savedContent) ? "" : savedContent,
     [locationQuery],
     locationName,
   );
@@ -433,24 +551,22 @@ export default async function LocationDetailPage({
           if (type === "locationHero") {
             return (
               <Fragment key={key}>
-                <div className="grid grid-cols-1 gap-10 md:gap-16 md:grid-cols-2 items-stretch py-12 sm:py-14 md:py-16">
-                  <div className="space-y-4 text-brand-ink-900">
+                {/*
+                  Hero: DOM order is Text → Map → Buttons so mobile stacks
+                  that way. On desktop (md+) explicit grid positions put the
+                  text top-left, the buttons under it (row gap zeroed, the
+                  original 32px gap restored by .location-hero-actions in
+                  globals.css) and the map spanning both rows on the right —
+                  the original two-column layout.
+                */}
+                <div className="grid grid-cols-1 gap-10 md:gap-16 md:gap-y-0 md:grid-cols-2 items-stretch py-12 sm:py-14 md:py-16">
+                  <div className="space-y-4 text-brand-ink-900 md:col-start-1 md:row-start-1">
                     <BlockStyleScope block={section}>
                       <LocationHeroBlock content={hero} />
                     </BlockStyleScope>
-
-                    <div className="mt-6 sm:mt-8 flex flex-row items-center  gap-3 sm:gap-4 font-londrina! w-full ">
-                      <WhatsappBtn />
-                      <ReserveNowBtn
-                        href={`/booking-catalog?locationName=${encodeURIComponent(
-                          locationQuery,
-                        )}`}
-                        className="h-10 sm:h-11 md:h-12 px-6 sm:px-7"
-                      />
-                    </div>
                   </div>
 
-                  <div className="relative h-full overflow-hidden rounded-xl border border-brand-gray-175 shadow-sm">
+                  <div className="relative h-full overflow-hidden rounded-xl border border-brand-gray-175 shadow-sm md:col-start-2 md:row-start-1 md:row-span-2">
                     <iframe
                       title={`${locationName} map`}
                       src={`https://www.google.com/maps?q=${encodeURIComponent(
@@ -460,6 +576,16 @@ export default async function LocationDetailPage({
                       referrerPolicy="no-referrer-when-downgrade"
                       className="h-full w-full border-0 min-h-[280px]"
                       allowFullScreen
+                    />
+                  </div>
+
+                  <div className="location-hero-actions flex flex-row items-center gap-3 sm:gap-4 font-londrina! w-full md:col-start-1 md:row-start-2">
+                    <WhatsappBtn />
+                    <ReserveNowBtn
+                      href={`/booking-catalog?locationName=${encodeURIComponent(
+                        locationQuery,
+                      )}`}
+                      className="h-10 sm:h-11 md:h-12 px-6 sm:px-7"
                     />
                   </div>
                 </div>

@@ -750,13 +750,13 @@ function TypographyPanel({
           label="Line height"
           value={current.lineHeight}
           onChange={(v) => setRoleStyle({ lineHeight: v })}
-          placeholder="1.6 / 28px"
+          placeholder="1.25 / 1.7"
         />
         <MiniField
           label="Letter spacing"
           value={current.letterSpacing}
           onChange={(v) => setRoleStyle({ letterSpacing: v })}
-          placeholder="0.02em"
+          placeholder="-0.02em / normal"
         />
         <Select
           label="Transform"

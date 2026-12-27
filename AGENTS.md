@@ -145,32 +145,47 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
 ## Locations menu (header)
 
 - The header "All Locations" menu is postcode → areas. Postcode is a button
-  (no URL); the right pane lists area names linking to their **root** page
-  `/<slug>` — never `/locations/<slug>`.
+  (no URL); the right pane lists area names linking to their
+  **`/locations/<slug>`** page. (Reversed from root links on 2026-12-26 per
+  the client's `YMA changes.pdf`: every menu URL now carries `/locations/`.)
 - Destinations are published core pages (`pagecontents` type core, isActive).
-  An area is listed only when its root page exists: `servicePostcodes` is set
+  An area is listed only when its core page exists: `servicePostcodes` is set
   only on those location records.
+- **What serves at `/locations/<slug>`:** the area's **core page content**
+  (Admin → Pages → Core Pages) whenever that record is active — the route
+  renders it with the core wording and a `/locations/<slug>` canonical. Only
+  areas without an active core record (e.g. Ongar, whose core page is off)
+  fall through to the location-page renderer (Admin → Pages → Locations).
+  Decision: the client chose "keep current wording", so core content wins —
+  do not flip this priority without asking.
+- **Root URLs redirect:** `/<slug>` → `/locations/<slug>` (301) for all 99
+  menu areas, applied through the `redirects` collection. Alias redirects
+  (postcode districts, old slugs) target `/locations/<slug>` directly so they
+  land in one hop. The flip is done by
+  `backend/scripts/flip-location-redirects.mjs` (report-only by default,
+  `--apply` to write) — rerun it whenever a new area gets its root page.
+  **Run it only after the frontend that serves core content at
+  `/locations/<slug>` is deployed**, or the root pages would301 to location
+  pages with different wording.
 - Membership comes from `servicePostcodes` (Admin → Pages → Locations,
   "Postcodes served"); an area can serve several districts — Barnet under EN4
   and EN5, one page.
-- Enfield root restoration: `/bouncy-castles-hire-in-enfield` is the canonical
-  page (core record active); `/locations/bouncy-castles-hire-in-enfield` and
-  `/locations/en1` 301 to it. Other areas' old /locations pages stay live
-  until the separate redirect review.
-- Restoring a converted area page needs **both**: set its core record
-  `isActive: true` AND delete the `/<slug> -> /locations/<slug>` redirect the
-  conversion created. Leaving the redirect in place keeps the root 301-ing
-  away (43 pages were restored this way).
+- Restoring a converted area page now means: set its core record
+  `isActive: true` (content appears at `/locations/<slug>`; the root URL
+  keeps301-ing there). The old rule — deleting a `/<slug> -> /locations/<slug>`
+  redirect to un-block the root — applied when root pages were canonical and
+  is obsolete.
 - The postcode execution sheet is the source of truth for area URLs and
-  memberships: the menu links the sheet's final root slugs (singular/plural
-  exactly as listed), old slugs 301 to them, and every retired
-  `/locations/<slug>` twin 301s to its root page. 99 areas exist this way;
-  11 were created with a generic three-section template (edit the copy in
-  Admin → Pages → Core Pages as needed).
+  memberships: the menu links the sheet's slugs (singular/plural exactly as
+  listed) under `/locations/`, and old slugs 301 to the final URL. 99 areas
+  exist this way; 11 were created with a generic three-section template
+  (edit the copy in Admin → Pages → Core Pages as needed).
 - `fetchLocations()` in `frontend/src/services/location.service.ts` rebuilds
   each location from a whitelist — any field the menu needs must be added to
   that normaliser, or the menu silently sees nothing ("No locations
   available").
+- The sitemap lists core area pages at `/locations/<slug>` (their final
+  URL) and non-location core pages at the root.
 
 ## Availability & calendars
 
@@ -226,6 +241,12 @@ real order number.
   `/orders/admin/invoices/links` — iPhone browsers block blob-URL tabs and
   pop-ups raised after an await. Keep new invoice actions on that pattern;
   `invoiceLinkAuth` is the middleware that accepts the scoped `?token=`.
+- The WYSIWYG editor can save **tags-only junk** (`<p></p>`, `<p><br></p>`)
+  when a field is "cleared" — truthy checks like `field.trim()` then render
+  an empty block (Ongar's description put a ~140px blank gap under the H1).
+  `isEmptyCopy()` in `components/blocks/Copy.tsx` treats tags-only values as
+  empty (an `<img>` still counts as content); use it for any copy-field
+  truthiness check, and `Copy` now applies it automatically.
 
 ## Docs
 

@@ -13,6 +13,7 @@ import {
   List,
   ListOrdered,
   Quote,
+  Trash2,
   Upload,
 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
@@ -25,9 +26,11 @@ interface TextEditorProps {
   placeholder?: string;
   error?: string;
   maxLength?: number;
+  /** Show a "Clear" button that empties this field's content. */
+  clearable?: boolean;
 }
 
-const TextEditor: React.FC<TextEditorProps> = ({ value, onChange, error }) => {
+const TextEditor: React.FC<TextEditorProps> = ({ value, onChange, error, clearable }) => {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -66,6 +69,15 @@ const TextEditor: React.FC<TextEditorProps> = ({ value, onChange, error }) => {
     if (editor) {
       editor.chain().focus().toggleHeading({ level }).run();
     }
+  };
+
+  // Empty the field. The value is pushed to the parent explicitly so the
+  // editor and the form state stay in step even though TipTap keeps a
+  // residual empty paragraph after clearContent().
+  const clearContent = () => {
+    if (!editor) return;
+    editor.chain().focus().clearContent().run();
+    onChange("");
   };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -345,6 +357,20 @@ const TextEditor: React.FC<TextEditorProps> = ({ value, onChange, error }) => {
               strokeWidth={2.5}
             />
           </button>
+
+          {/* Clear this field's content */}
+          {clearable ? (
+            <button
+              type="button"
+              onClick={clearContent}
+              disabled={editor.isEmpty}
+              className="ml-auto inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[12px] font-medium text-brand-red-700 hover:bg-brand-red-700/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Delete all content in this field"
+            >
+              <Trash2 className="w-[13px] h-[13px]" strokeWidth={2.5} />
+              Clear
+            </button>
+          ) : null}
         </div>
 
         {/* Link bar */}

@@ -1,6 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
 
 import { RichText } from "@/components/common/RichText";
+import { isEmptyCopy } from "@/components/blocks/Copy";
 import type {
   LocationBodyContent,
   LocationHeroContent,
@@ -38,8 +39,9 @@ export function LocationHeroBlock({
   const paragraphs = (content?.paragraphs || []).filter((p) => p?.trim());
   const html = String(content?.html || "").trim();
 
-  // Copy saved in the rich editor replaces the structured fields.
-  if (html) {
+  // Copy saved in the rich editor replaces the structured fields. Editor
+  // leftovers like "<p></p>" count as empty so the structured fields show.
+  if (html && !isEmptyCopy(html)) {
     return <RichText html={html} className="max-w-none" />;
   }
 
@@ -87,7 +89,7 @@ export function LocationBodyBlock({
 
   return (
     <div className="mt-8 sm:mt-10 flex flex-col gap-10 text-brand-ink-900">
-      {String(content.aboutHtml || "").trim() ? (
+      {!isEmptyCopy(content.aboutHtml) ? (
         <RichText html={String(content.aboutHtml)} className="max-w-none" />
       ) : content.aboutTitle?.trim() || about.length ? (
         <div className="space-y-3">
@@ -107,7 +109,7 @@ export function LocationBodyBlock({
         </div>
       ) : null}
 
-      {String(content.whyHtml || "").trim() ? (
+      {!isEmptyCopy(content.whyHtml) ? (
         <RichText html={String(content.whyHtml)} className="max-w-none" />
       ) : content.whyTitle?.trim() || whyItems.length ? (
         <div className="space-y-3">
@@ -123,7 +125,7 @@ export function LocationBodyBlock({
         </div>
       ) : null}
 
-      {String(content.servicesHtml || "").trim() ? (
+      {!isEmptyCopy(content.servicesHtml) ? (
         <RichText html={String(content.servicesHtml)} className="max-w-none" />
       ) : content.servicesTitle?.trim() || servicesItems.length ? (
         <div className="space-y-3">
@@ -139,7 +141,7 @@ export function LocationBodyBlock({
         </div>
       ) : null}
 
-      {String(content.safetyHtml || "").trim() ? (
+      {!isEmptyCopy(content.safetyHtml) ? (
         <RichText html={String(content.safetyHtml)} className="max-w-none" />
       ) : content.safetyTitle?.trim() || safetyItems.length ? (
         <div className="space-y-3">
@@ -155,7 +157,7 @@ export function LocationBodyBlock({
         </div>
       ) : null}
 
-      {String(content.occasionsHtml || "").trim() ? (
+      {!isEmptyCopy(content.occasionsHtml) ? (
         <RichText html={String(content.occasionsHtml)} className="max-w-none" />
       ) : content.occasionsTitle?.trim() || occasions.length ? (
         <div className="pt-8 space-y-4">

@@ -626,3 +626,43 @@
   border-left: 3px solid var(--color-brand-orange-500);
   font-style: italic;
 }
+
+/* ------------------------------------------------------------------ *
+ * Site-wide heading & paragraph defaults.
+ *
+ * CMS copy reaches the page through three paths — a bare HeadingBlock,
+ * the RichText wrapper (.rich-text-content) and the richer body wrapper
+ * (.cms-content) — each of which used to set its own line-height (or
+ * none at all), so the same kind of text rendered differently from page
+ * to page. These rules give every heading and paragraph one explicit
+ * line-height and letter-spacing, on mobile and desktop alike.
+ *
+ * Scoped to .cms-page (the storefront's CMS wrapper) so the admin
+ * dashboard and bespoke layouts keep their own typography. Placed last
+ * so it wins over the older per-wrapper values above, while still only
+ * setting line-height and letter-spacing — font sizes stay as authored.
+ * Blocks that carry their own saved typography still override this.
+ * ------------------------------------------------------------------ */
+.cms-page :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.cms-page :is(p, li) {
+  line-height: 1.7;
+  letter-spacing: normal;
+}
+
+/* ------------------------------------------------------------------ *
+ * Location hero actions (WhatsApp + Reserve Now).
+ *
+ * Mobile stacks the hero Text → Map → Buttons, so the button row is its
+ * own grid row there and needs no top margin (the grid gap separates it
+ * from the map). On desktop it sits directly under the text column, where
+ * the original layout had a 32px gap — restored here with a plain CSS
+ * rule because the Tailwind utility for it was not being generated.
+ * ------------------------------------------------------------------ */
+@media (min-width: 768px) {
+  .location-hero-actions {
+    margin-top: 1.5rem;
+  }
+}

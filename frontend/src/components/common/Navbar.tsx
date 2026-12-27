@@ -494,7 +494,7 @@ const Navbar = () => {
                         activeGroup.areas.map((area) => (
                           <Link
                             key={`${activeGroup.code}-${area.slug}`}
-                            href={`/${area.slug}`}
+                            href={`/locations/${area.slug}`}
                             className="block rounded-lg px-3 py-2 text-sm text-brand-gray-700 hover:bg-brand-gray-25"
                           >
                             {area.label}
@@ -697,7 +697,7 @@ const Navbar = () => {
                               group.areas.map((area) => (
                                 <Link
                                   key={`${group.code}-${area.slug}`}
-                                  href={`/${area.slug}`}
+                                  href={`/locations/${area.slug}`}
                                   onClick={() => setOpen(false)}
                                   className="block"
                                 >

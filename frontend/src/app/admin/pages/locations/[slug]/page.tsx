@@ -375,7 +375,7 @@ export default function EditLocationPage() {
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Short description
             </label>
-            <TextEditor value={description} onChange={setDescription} />
+            <TextEditor value={description} onChange={setDescription} clearable />
             <p className="mt-1 text-xs text-slate-500">
               The intro paragraph under the page heading. Leave it blank to use
               the built-in line.
@@ -472,7 +472,7 @@ export default function EditLocationPage() {
             site keep their original copy in Page Sections instead — edit it
             there so it stays in one place.
           </p>
-          <TextEditor value={content} onChange={setContent} />
+          <TextEditor value={content} onChange={setContent} clearable />
         </div>
 
         <div className="rounded-lg border border-slate-200 p-5 space-y-4">

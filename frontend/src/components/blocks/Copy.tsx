@@ -11,6 +11,23 @@ export function isRichText(value?: unknown): boolean {
 }
 
 /**
+ * True when a copy field has no visible content: empty, whitespace, or only
+ * HTML tags left behind by the WYSIWYG editor (e.g. "<p></p><p><br></p>",
+ * which Ongar's description saved and which rendered as a blank gap under
+ * the H1). An `<img>` counts as content — it is visible even without text.
+ */
+export function isEmptyCopy(value?: unknown): boolean {
+  const raw = String(value ?? "");
+  if (/<img\b/i.test(raw)) return false;
+  return (
+    raw
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/gi, " ")
+      .trim() === ""
+  );
+}
+
+/**
  * Renders one copy field that may be plain text (saved before the WYSIWYG
  * editor) or rich HTML (edited since).
  *
@@ -28,7 +45,7 @@ export function Copy({
   wrapper?: "p" | "div" | "span";
 }) {
   const text = String(value ?? "");
-  if (!text.trim()) return null;
+  if (!text.trim() || isEmptyCopy(text)) return null;
 
   if (isRichText(text)) {
     return (
