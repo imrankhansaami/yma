@@ -250,8 +250,12 @@ export default async function CategoryCatalogPage({
 
       {/* Any further blocks saved on this category page, below the SEO copy.
           PageBlocks skips the seoContent block itself, which is rendered above
-          by the category's own layout. */}
-      <PageBlocks blocks={otherBlocks} />
+          by the category's own layout. The cms-page class gives these blocks
+          the site's default heading sizes (the bespoke SEO copy above keeps
+          its own utility sizes). */}
+      <div className="cms-page">
+        <PageBlocks blocks={otherBlocks} />
+      </div>
     </>
   );
 }

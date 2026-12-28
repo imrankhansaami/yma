@@ -44,6 +44,7 @@ function textStyleCss(style?: TextStyle): string {
     if (v) out.push(`${prop}:${v}`);
   };
   add("font-family", style.fontFamily);
+  // fontSizeDesktop is emitted separately as a @media rule below.
   add("font-size", style.fontSize);
   add("font-weight", style.fontWeight);
   add("font-style", style.fontStyle);
@@ -60,16 +61,29 @@ function textStyleCss(style?: TextStyle): string {
 function typographyRules(selector: string, typography?: TypographyMap): string[] {
   if (!typography) return [];
   const rules: string[] = [];
+  const media: string[] = [];
+
+  // Desktop font size: only when it differs from the mobile one, so roles
+  // that share a size across breakpoints emit a single rule.
+  const addMedia = (sel: string, style?: TextStyle) => {
+    const desktop = safeValue(style?.fontSizeDesktop);
+    if (desktop && desktop !== safeValue(style?.fontSize)) {
+      media.push(`@media (min-width:640px){${sel}{font-size:${desktop}}}`);
+    }
+  };
 
   const base = textStyleCss(typography.base);
   if (base) rules.push(`${selector}{${base}}`);
+  addMedia(selector, typography.base);
 
   for (const role of ELEMENT_ROLES) {
     const css = textStyleCss(typography[role]);
     if (css) rules.push(`${selector} ${role}{${css}}`);
+    addMedia(`${selector} ${role}`, typography[role]);
   }
 
-  return rules;
+  // Media rules last: same specificity, so order keeps them predictable.
+  return rules.concat(media);
 }
 
 /** Scoped CSS for one block's wrapper and its text elements. */

@@ -68,6 +68,15 @@ import type {
   TypographyRole,
 } from "@/lib/blocks/types";
 import {
+  HEADING_DEFAULTS,
+  HEADING_LETTER_SPACING,
+  HEADING_LINE_HEIGHT,
+  headingStyle,
+  headingStyleForLevel,
+  isHeadingRole,
+  swapHeadingLevelDefaults,
+} from "@/lib/blocks/headingDefaults";
+import {
   getAllPageContent,
   getPageContentByKey,
   upsertPageContent,
@@ -414,6 +423,7 @@ function htmlToBlocks(source: string): PageSection[] {
     if (heading && node.text) {
       flush();
       const pastedLevel = Number(heading[1]);
+      const level = pastedLevel === 1 ? 2 : pastedLevel; // a pasted H1 is demoted
       blocks.push({
         sectionKey: `heading-${Date.now()}-${blocks.length}`,
         type: "heading",
@@ -421,7 +431,8 @@ function htmlToBlocks(source: string): PageSection[] {
         content: "",
         order: 0,
         visible: true,
-        data: { level: pastedLevel === 1 ? 2 : pastedLevel, text: node.text },
+        data: { level, text: node.text },
+        styles: { typography: { [`h${level}`]: headingStyleForLevel(level) } },
       });
       return;
     }
@@ -687,6 +698,13 @@ function TypographyPanel({
   const [role, setRole] = useState<TypographyRole>("base");
   const typography: TypographyMap = styles?.typography || {};
   const current = typography[role] || {};
+  /**
+   * Heading roles open with the site defaults already in the fields (the
+   * same values globals.css applies), so nobody has to type font-size or
+   * line-height. Values the author does not touch are never saved — the
+   * storefront falls back to those identical site defaults.
+   */
+  const defaults = isHeadingRole(role) ? HEADING_DEFAULTS[role] : undefined;
 
   const setRoleStyle = (patch: TextStyle) => {
     const merged: TextStyle = { ...current, ...patch };
@@ -736,10 +754,18 @@ function TypographyPanel({
         />
         <MiniField
           label="Font size"
-          value={current.fontSize}
+          value={current.fontSize ?? defaults?.fontSize ?? ""}
           onChange={(v) => setRoleStyle({ fontSize: v })}
           placeholder="18px / 1.25rem"
         />
+        {defaults ? (
+          <MiniField
+            label="Font size (desktop)"
+            value={current.fontSizeDesktop ?? defaults.fontSizeDesktop}
+            onChange={(v) => setRoleStyle({ fontSizeDesktop: v })}
+            placeholder="32px"
+          />
+        ) : null}
         <Select
           label="Font weight"
           value={current.fontWeight}
@@ -748,13 +774,13 @@ function TypographyPanel({
         />
         <MiniField
           label="Line height"
-          value={current.lineHeight}
+          value={current.lineHeight ?? (defaults ? HEADING_LINE_HEIGHT : "")}
           onChange={(v) => setRoleStyle({ lineHeight: v })}
           placeholder="1.25 / 1.7"
         />
         <MiniField
           label="Letter spacing"
-          value={current.letterSpacing}
+          value={current.letterSpacing ?? (defaults ? HEADING_LETTER_SPACING : "")}
           onChange={(v) => setRoleStyle({ letterSpacing: v })}
           placeholder="-0.02em / normal"
         />
@@ -848,8 +874,10 @@ function TypographyPanel({
       </details>
 
       <p className="text-[11px] text-slate-400">
-        Styles apply to this block only. Add a “Page Typography” block to style
-        the whole page.
+        Styles apply to this block only. Headings open with the site&apos;s
+        default scale (H1 26/32, H2 22/28, H3 20, H4 17, H5 16, H6 14 —
+        line-height 1.25). Add a “Page Typography” block to style the whole
+        page.
       </p>
     </div>
   );
@@ -1455,7 +1483,16 @@ function BlockFields({
                   <button
                     key={option}
                     type="button"
-                    onClick={() => setData({ level: option })}
+                    onClick={() => {
+                      // Keep baked default styles on whichever level is
+                      // active; customized styles stay on their level.
+                      const swapped = swapHeadingLevelDefaults(
+                        block.styles,
+                        level,
+                        option,
+                      );
+                      patch(swapped ? { styles: swapped } : {}, { level: option });
+                    }}
                     className={`h-8 min-w-[34px] rounded-md px-2 text-[11px] font-semibold transition-colors ${
                       level === option
                         ? "bg-brand-black-950 text-white"
@@ -1859,6 +1896,11 @@ export default function BlockEditor({
       visible: true,
       data: {},
     };
+    // New heading blocks start with the site's default scale baked in
+    // (default level H2) — the Typography panel shows the same values.
+    if (type === "heading") {
+      block.styles = { typography: { h2: headingStyle("h2") } };
+    }
     const next = [...ordered];
     if (at === "end") next.push(block);
     else next.splice(at, 0, block);

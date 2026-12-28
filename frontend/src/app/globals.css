@@ -653,6 +653,47 @@
 }
 
 /* ------------------------------------------------------------------ *
+ * Default heading SIZES (H1 26/32, H2 22/28, H3 20, H4 17, H5 16,
+ * H6 14 — mobile / desktop), so a heading renders correctly with no
+ * per-block input; the admin Typography panel pre-fills the same values
+ * from lib/blocks/headingDefaults.ts. Keep the two in step.
+ *
+ * In @layer base on purpose: Tailwind size utilities (text-[40px] …),
+ * the wrapper rules above (.cms-content, .rich-text-content) and any
+ * block's saved styles must still beat these defaults. :where() keeps
+ * specificity at .cms-page alone so the wrapper rules win their ties.
+ * ------------------------------------------------------------------ */
+@layer base {
+  .cms-page :where(h1) {
+    font-size: 26px;
+  }
+  .cms-page :where(h2) {
+    font-size: 22px;
+  }
+  .cms-page :where(h3) {
+    font-size: 20px;
+  }
+  .cms-page :where(h4) {
+    font-size: 17px;
+  }
+  .cms-page :where(h5) {
+    font-size: 16px;
+  }
+  .cms-page :where(h6) {
+    font-size: 14px;
+  }
+
+  @media (min-width: 640px) {
+    .cms-page :where(h1) {
+      font-size: 32px;
+    }
+    .cms-page :where(h2) {
+      font-size: 28px;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * Location hero actions (WhatsApp + Reserve Now).
  *
  * Mobile stacks the hero Text → Map → Buttons, so the button row is its
