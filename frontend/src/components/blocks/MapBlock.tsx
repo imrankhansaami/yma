@@ -16,18 +16,21 @@ export function MapBlock({ query, zoom = 12, className }: MapBlockProps) {
 
   return (
     <div
-      className={`my-8 overflow-hidden rounded-xl border border-brand-gray-175 shadow-sm ${
+      className={`my-8 relative min-h-[300px] overflow-hidden rounded-xl border border-brand-gray-175 bg-brand-gray-50 shadow-sm sm:min-h-[360px] ${
         className || ""
       }`}
     >
+      {/* The container carries the height (not the iframe) with a placeholder
+          background, and the iframe fills it absolutely — so the map can never
+          render collapsed or flash a white box while loading. */}
       <iframe
         title={`Map of ${place}`}
         src={`https://www.google.com/maps?q=${encodeURIComponent(
           place,
         )}&z=${level}&output=embed`}
-        loading="lazy"
+        loading="eager"
         referrerPolicy="no-referrer-when-downgrade"
-        className="h-[300px] w-full border-0 sm:h-[360px]"
+        className="absolute inset-0 h-full w-full border-0"
         allowFullScreen
       />
     </div>
