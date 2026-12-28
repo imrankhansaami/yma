@@ -24,6 +24,8 @@ export type PageBlock = {
 export type TextStyle = {
   fontFamily?: string;
   fontSize?: string;
+  /** Desktop size (>= 640px); omitted when it matches `fontSize`. */
+  fontSizeDesktop?: string;
   fontWeight?: string;
   fontStyle?: string;
   lineHeight?: string;

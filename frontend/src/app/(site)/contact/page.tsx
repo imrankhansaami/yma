@@ -101,7 +101,7 @@ export default async function ContactPage() {
     ? c.formBadges
     : DEFAULT_CONTACT_PAGE.formBadges;
   return (
-    <main className="w-full bg-white text-brand-ink-900 font-inter mt-28 md:mt-40 max-w-[1280px] mx-auto sm:px-6">
+    <main className="cms-page w-full bg-white text-brand-ink-900 font-inter mt-28 md:mt-40 max-w-[1280px] mx-auto sm:px-6">
       <div className="mx-auto w-full px-4 sm:px-0 pb-16 sm:pb-20">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-sm text-brand-gray-600 mb-5">

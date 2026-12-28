@@ -161,7 +161,7 @@ export default async function BookingCatalogPage() {
         intro={(header?.data as any)?.subtitle || undefined}
       />
       {contentBlocks.length > 0 ? (
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 pb-16 font-inter">
+        <div className="cms-page mx-auto max-w-[1280px] px-4 sm:px-6 pb-16 font-inter">
           <PageBlocks blocks={contentBlocks} />
         </div>
       ) : null}
