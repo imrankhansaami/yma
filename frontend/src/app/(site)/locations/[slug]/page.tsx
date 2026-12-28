@@ -559,22 +559,22 @@ export default async function LocationDetailPage({
                   globals.css) and the map spanning both rows on the right —
                   the original two-column layout.
                 */}
-                <div className="grid grid-cols-1 gap-10 md:gap-16 md:gap-y-0 md:grid-cols-2 items-stretch py-12 sm:py-14 md:py-16">
+                <div className="grid grid-cols-1 gap-10 md:gap-16 md:gap-y-0 md:grid-cols-2 items-stretch pt-4 sm:pt-6 pb-12 sm:pb-14 md:pb-16">
                   <div className="space-y-4 text-brand-ink-900 md:col-start-1 md:row-start-1">
                     <BlockStyleScope block={section}>
                       <LocationHeroBlock content={hero} />
                     </BlockStyleScope>
                   </div>
 
-                  <div className="relative h-full overflow-hidden rounded-xl border border-brand-gray-175 shadow-sm md:col-start-2 md:row-start-1 md:row-span-2">
+                  <div className="relative h-full min-h-[240px] sm:min-h-[280px] overflow-hidden rounded-xl border border-brand-gray-175 bg-brand-gray-50 shadow-sm md:col-start-2 md:row-start-1 md:row-span-2">
                     <iframe
                       title={`${locationName} map`}
                       src={`https://www.google.com/maps?q=${encodeURIComponent(
                         mapQuery,
                       )}&z=${mapZoom}&output=embed`}
-                      loading="lazy"
+                      loading="eager"
                       referrerPolicy="no-referrer-when-downgrade"
-                      className="h-full w-full border-0 min-h-[280px]"
+                      className="absolute inset-0 h-full w-full border-0"
                       allowFullScreen
                     />
                   </div>
@@ -585,7 +585,7 @@ export default async function LocationDetailPage({
                       href={`/booking-catalog?locationName=${encodeURIComponent(
                         locationQuery,
                       )}`}
-                      className="h-10 sm:h-11 md:h-12 px-6 sm:px-7"
+                      className="h-10 sm:h-11 md:h-12 px-4 sm:px-7"
                     />
                   </div>
                 </div>
