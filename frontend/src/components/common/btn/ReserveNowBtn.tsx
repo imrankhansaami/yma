@@ -23,7 +23,9 @@ const ReserveNowBtn = ({
         className,
       )}
     >
-      <span className={cn("font-semibold", textClassName)}>Reserve Now</span>
+      <span className={cn("font-semibold whitespace-nowrap", textClassName)}>
+        Reserve Now
+      </span>
       <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
     </Link>
   );
