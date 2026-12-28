@@ -653,6 +653,20 @@
 }
 
 /* ------------------------------------------------------------------ *
+ * Reading measure. Long-form CMS copy (the .prose / .cms-content /
+ * .rich-text-content wrappers) used to stretch to the full 1240px grid
+ * — 150+ characters a line, which is hard to read. Cap running text at
+ * 760px (~85 characters); headings, images, tables and layout blocks
+ * keep the full container width. Layouts that already constrain their
+ * own copy (product description, SEO sections) carry their own cap.
+ * ------------------------------------------------------------------ */
+.cms-page
+  :is(.prose, .cms-content, .rich-text-content)
+  :is(p, li) {
+  max-width: 760px;
+}
+
+/* ------------------------------------------------------------------ *
  * Default heading SIZES (H1 26/32, H2 22/28, H3 20, H4 17, H5 16,
  * H6 14 — mobile / desktop), so a heading renders correctly with no
  * per-block input; the admin Typography panel pre-fills the same values

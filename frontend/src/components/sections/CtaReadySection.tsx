@@ -13,7 +13,7 @@ export default function CtaReadySection({ content }: { content?: CtaContent }) {
   const body = content?.body || DEFAULT_CTA.body;
   return (
     <section className="w-full py-12  md:py-16">
-      <div className="mx-auto max-w-[900px] sm:px-6 text-center">
+      <div className="mx-auto max-w-[900px] px-4 sm:px-6 text-center">
         {/* Heading */}
         <h2 className="font-inter font-semibold text-[22px] sm:text-[28px] md:text-[30px] leading-tight text-brand-ink-900">
           {title}

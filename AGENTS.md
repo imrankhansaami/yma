@@ -187,6 +187,32 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
 - The sitemap lists core area pages at `/locations/<slug>` (their final
   URL) and non-location core pages at the root.
 
+## Heading typography defaults
+
+The site's default heading scale lives in ONE place:
+`frontend/src/lib/blocks/headingDefaults.ts` (`HEADING_DEFAULTS`):
+**H1 26→32px, H2 22→28px, H3 20, H4 17, H5 16, H6 14 (mobile → desktop at
+640px), line-height 1.25, letter-spacing −0.02em.** It feeds four surfaces —
+keep them in step by editing that file, never per block:
+
+- the admin Typography panel pre-fills the H1–H6 tab fields from it;
+- new Heading blocks (and pasted headings) bake it into `styles.typography`;
+- `globals.css` applies the same sizes in `@layer base` via
+  `.cms-page :where(h1…h6)` — deliberately layered so Tailwind size
+  utilities, `.cms-content` / `.rich-text-content` wrapper rules and any
+  block's saved styles still win;
+- `backend/scripts/reset-heading-typography.mjs` bakes it into the DB
+  (report-only by default, `--apply` to write).
+
+`fontSizeDesktop` on `TextStyle` emits a `@media (min-width:640px)` rule in
+`blockStyles.ts` (only when it differs from the mobile size). Level buttons
+on a heading block move **baked default** styles to the new level; styles the
+author customized stay put.
+
+**Run the reset script only AFTER the frontend with these defaults is
+deployed** (same rule as the redirect flip) — otherwise headings whose old
+overrides were deleted would render with no defaults at all.
+
 ## Availability & calendars
 
 - A product booked for a date stays **in the catalogue**; its booked dates are

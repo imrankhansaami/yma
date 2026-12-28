@@ -10,7 +10,7 @@ function BulletRow({ title, body }: { title: string; body: string }) {
     return (
       <li className="flex items-start gap-3">
         <CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-brand-orange-500" />
-        <div className="text-[18px] leading-relaxed text-brand-gray-650">
+        <div className="max-w-[760px] text-[18px] leading-relaxed text-brand-gray-650">
           <strong className="text-brand-gray-700">{title}:</strong>
           <RichText html={body} className="mt-1 max-w-none" />
         </div>
@@ -21,7 +21,7 @@ function BulletRow({ title, body }: { title: string; body: string }) {
   return (
     <li className="flex items-start gap-3">
       <CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-brand-orange-500" />
-      <p className="text-[18px] leading-relaxed text-brand-gray-650">
+      <p className="max-w-[760px] text-[18px] leading-relaxed text-brand-gray-650">
         <strong className="text-brand-gray-700">{title}:</strong> {body}
       </p>
     </li>
@@ -65,7 +65,7 @@ export function SeoContentBlock({ content }: { content: SeoContentContent }) {
           {content.intro?.trim() ? (
             <Copy
               value={content.intro}
-              className="mt-6 max-w-[1150px] text-[17px] leading-relaxed text-brand-gray-650"
+              className="mt-6 max-w-[760px] text-[17px] leading-relaxed text-brand-gray-650"
             />
           ) : null}
         </div>

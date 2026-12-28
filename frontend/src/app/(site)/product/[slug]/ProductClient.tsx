@@ -1012,7 +1012,7 @@ export default function ProductClient({
                 </h3>
                 <RichText
                   html={product.description}
-                  className="text-[15px] leading-7 text-brand-gray-700 max-w-[860px]"
+                  className="text-[15px] leading-7 text-brand-gray-700 max-w-[760px]"
                 />
               </div>
             ) : null}
@@ -1025,7 +1025,7 @@ export default function ProductClient({
                 </h3>
                 <RichText
                   html={product.sensitiveDetails}
-                  className="text-[15px] leading-7 text-brand-gray-700 max-w-[860px]"
+                  className="text-[15px] leading-7 text-brand-gray-700 max-w-[760px]"
                 />
               </div>
             )}
@@ -1035,7 +1035,7 @@ export default function ProductClient({
                 <h3 className="text-brand-ink-900 text-[19px] font-semibold tracking-tight">
                   Delivery & Collection
                 </h3>
-                <p className="text-[15px] leading-7 text-brand-gray-700 max-w-[860px]">
+                <p className="text-[15px] leading-7 text-brand-gray-700 max-w-[760px]">
                   {product.deliveryAndCollection}
                 </p>
               </div>
@@ -1046,7 +1046,7 @@ export default function ProductClient({
                 <h3 className="text-brand-ink-900 text-[19px] font-semibold tracking-tight">
                   Age Range
                 </h3>
-                <p className="text-[15px] leading-7 text-brand-gray-700 max-w-[860px]">
+                <p className="text-[15px] leading-7 text-brand-gray-700 max-w-[760px]">
                   {typeof product.ageRange === "string"
                     ? product.ageRange
                     : `Suitable for children aged ${product.ageRange.min ?? "—"}–${

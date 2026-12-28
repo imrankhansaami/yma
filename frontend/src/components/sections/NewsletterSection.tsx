@@ -48,7 +48,7 @@ export default function NewsletterSection({
 
   return (
     <section className="w-full bg-brand-gray-50 font-inter">
-      <div className="mx-auto max-w-[1200px] px-4  py-12  md:py-16">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-12 md:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
           {/* Left: Heading + Subtitle */}
           <div>

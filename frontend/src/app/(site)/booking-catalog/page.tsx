@@ -151,6 +151,10 @@ export default async function BookingCatalogPage() {
   const contentBlocks = blocks.filter(
     (b) => b.type !== "pageHeader" && b.visible !== false,
   );
+  // The section under the grid carries the same three paragraphs as the
+  // hardcoded BookingInfoStrip. When CMS copy exists (catalog-info), let
+  // it be the only copy; the strip returns if the block is removed.
+  const hasRichTextCopy = contentBlocks.some((b) => b.type === "richText");
 
   return (
     <>
@@ -159,6 +163,7 @@ export default async function BookingCatalogPage() {
         initialTotal={seeded?.total}
         title={(header?.data as any)?.title || undefined}
         intro={(header?.data as any)?.subtitle || undefined}
+        showInfoStrip={!hasRichTextCopy}
       />
       {contentBlocks.length > 0 ? (
         <div className="cms-page mx-auto max-w-[1280px] px-4 sm:px-6 pb-16 font-inter">

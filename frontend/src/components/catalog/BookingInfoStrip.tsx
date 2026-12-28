@@ -8,8 +8,9 @@ export default function BookingInfoStrip() {
             px-4 py-4 sm:px-6 sm:py-5 md:px-7 md:py-6 shadow-sm
           "
         >
-          {/* Copy */}
-          <div className="space-y-3 sm:space-y-4 font-inter">
+          {/* Copy — capped at the site reading measure so long lines do
+              not run the full width of the card. */}
+          <div className="max-w-[760px] space-y-3 sm:space-y-4 font-inter">
             <p className="text-[14px] sm:text-[15px] leading-6 text-brand-gray-700">
               YMA Bouncy Castles brings{" "}
               <strong className="text-brand-ink-900">safe, affordable</strong>{" "}
