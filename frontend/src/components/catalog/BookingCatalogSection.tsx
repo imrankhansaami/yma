@@ -10,12 +10,19 @@ export default function BookingCatalogSection({
   initialTotal,
   title = "Pick Your Perfect Castle",
   intro = "Explore our full collection and find the perfect inflatable for your event.",
+  showInfoStrip = true,
 }: {
   forcedCategoryName?: string;
   initialProducts?: ApiProduct[];
   initialTotal?: number;
   title?: string;
   intro?: string;
+  /**
+   * The hardcoded info strip below the grid. The main /booking-catalog
+   * page passes `false` when its CMS `catalog-info` block is present, so
+   * the same three paragraphs do not render twice.
+   */
+  showInfoStrip?: boolean;
 }) {
   return (
     <section className="w-full mt-16 md:mt-24">
@@ -42,7 +49,7 @@ export default function BookingCatalogSection({
         />
       </div>
 
-      <BookingInfoStrip />
+      {showInfoStrip ? <BookingInfoStrip /> : null}
     </section>
   );
 }

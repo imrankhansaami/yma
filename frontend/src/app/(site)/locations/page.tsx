@@ -126,7 +126,7 @@ export default async function LocationsPage() {
   return (
     <main className="cms-page bg-white text-brand-ink-900 mt-16 md:mt-32 font-inter">
       <section className="relative overflow-hidden">
-        <div className="relative mx-auto max-w-[1280px] px-4  py-12  md:py-16 text-center">
+        <div className="relative mx-auto max-w-[1280px] px-4 sm:px-6 py-12 md:py-16 text-center">
           <p className="text-[11px] sm:text-sm capitalize text-brand-gray-500 font-medium mb-4 sm:mb-5 font-inter">
             {hub.eyebrow}
           </p>
@@ -135,11 +135,11 @@ export default async function LocationsPage() {
             {hub.title}
           </h1>
 
-          <p className="text-[14px] sm:text-lg md:text-lg leading-relaxed text-brand-gray-700 mx-auto mb-4 sm:mb-6 font-inter">
+          <p className="text-[14px] sm:text-lg md:text-lg leading-relaxed text-brand-gray-700 mx-auto max-w-[760px] mb-4 sm:mb-6 font-inter">
             {hub.description}
           </p>
 
-          <p className="text-[14px] sm:text-base text-brand-gray-700 mx-auto mb-6 sm:mb-8 font-inter">
+          <p className="text-[14px] sm:text-base text-brand-gray-700 mx-auto max-w-[760px] mb-6 sm:mb-8 font-inter">
             {hub.subtext}
           </p>
 

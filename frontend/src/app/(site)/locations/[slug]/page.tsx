@@ -526,7 +526,7 @@ export default async function LocationDetailPage({
           },
         ]}
       />
-      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-0 py-12 sm:py-14 md:py-16">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 py-12 sm:py-14 md:py-16">
         <div className="flex items-center gap-2 text-sm text-brand-gray-650">
           <Home className="h-4 w-4" />
           <span className="text-brand-gray-400">/</span>
