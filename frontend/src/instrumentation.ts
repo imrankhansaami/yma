@@ -30,8 +30,12 @@ export async function register() {
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
       });
-    } catch {
-      // The app itself is up (this code is running); the next attempt is in 4 min.
+    } catch (error) {
+      // The app itself is up (this code is running); log and retry in 4 min.
+      // Failures are rare, so this won't flood the log.
+      console.log(
+        `[keep-alive] ping failed: ${(error as Error)?.message ?? error}`,
+      );
     }
   };
 

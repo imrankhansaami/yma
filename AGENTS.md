@@ -300,7 +300,9 @@ real order number.
   keep themselves warm with a 4-minute self-ping: `frontend/src/instrumentation.ts`
   → `/api/health` (no-store) and `backend/src/server.ts` → `/healthz`.
   Don't remove them — a `[keep-alive] GET ...` line in each app's runtime
-  logs confirms they run. Page-content and location saves additionally retry
+  logs confirms the timer runs, and on the frontend a
+  `[health] keep-alive ping received` line (the pinger's `?t=` marker) proves
+  the ping actually traversed hcdn + lsnode back into the process. Page-content and location saves additionally retry
   network errors/5xx for ~67s (`withTransientRetry` in
   `frontend/src/api/retry.ts`), which also covers deploy restarts that no
   keep-alive can prevent. Note `instrumentation.ts` must live in `src/` here
