@@ -1,4 +1,5 @@
 import api from "@/api/api";
+import { withTransientRetry } from "@/api/retry";
 import type { BlockStyles } from "@/lib/blocks/types";
 
 export interface PageSection {
@@ -63,11 +64,15 @@ export async function upsertPageContent(
   pageKey: string,
   payload: Partial<PageContent>
 ): Promise<PageContent> {
-  const { data } = await api.put(`/page-content/key/${pageType}/${pageKey}`, {
-    ...payload,
-    pageType,
-    pageKey,
-  });
+  // Retried on network errors/5xx: a save must not fail just because the
+  // server was restarting (Hostinger lsnode idle-exit or a deploy).
+  const { data } = await withTransientRetry(() =>
+    api.put(`/page-content/key/${pageType}/${pageKey}`, {
+      ...payload,
+      pageType,
+      pageKey,
+    }),
+  );
   // API shape: { data: { pageContent: {...} } }
   return data?.data?.pageContent ?? data?.data;
 }

@@ -15,13 +15,22 @@ const NO_REFRESH_ON_401 = [
 ];
 
 let isRefreshing = false;
-let refreshSubscribers: Array<() => void> = [];
+type RefreshSubscriber = {
+  onSuccess: () => void;
+  onFailure: (error: unknown) => void;
+};
+let refreshSubscribers: RefreshSubscriber[] = [];
 
-const subscribeTokenRefresh = (cb: () => void) => {
-  refreshSubscribers.push(cb);
+const subscribeTokenRefresh = (sub: RefreshSubscriber) => {
+  refreshSubscribers.push(sub);
 };
 const onRefreshSuccess = () => {
-  refreshSubscribers.forEach((cb) => cb());
+  refreshSubscribers.forEach((sub) => sub.onSuccess());
+  refreshSubscribers = [];
+};
+/** Reject queued requests too — otherwise they hang on "Saving..." forever. */
+const onRefreshFailure = (error: unknown) => {
+  refreshSubscribers.forEach((sub) => sub.onFailure(error));
   refreshSubscribers = [];
 };
 
@@ -67,8 +76,11 @@ api.interceptors.response.use(
     }
 
     if (isRefreshing) {
-      return new Promise((resolve) => {
-        subscribeTokenRefresh(() => resolve(api(originalRequest)));
+      return new Promise((resolve, reject) => {
+        subscribeTokenRefresh({
+          onSuccess: () => resolve(api(originalRequest)),
+          onFailure: reject,
+        });
       });
     }
     originalRequest._retry = true;
@@ -89,7 +101,7 @@ api.interceptors.response.use(
       return api(originalRequest);
     } catch (e) {
       isRefreshing = false;
-      refreshSubscribers = [];
+      onRefreshFailure(e);
       // await handleLogout();
       return Promise.reject(e);
     }
