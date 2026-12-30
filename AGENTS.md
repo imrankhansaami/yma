@@ -302,8 +302,15 @@ real order number.
   Don't remove them — a `[keep-alive] GET ...` line in each app's runtime
   logs confirms the timer runs, and on the frontend a
   `[health] keep-alive ping received` line (the pinger's `?t=` marker) proves
-  the ping actually traversed hcdn + lsnode back into the process. Page-content and location saves additionally retry
+  the ping actually traversed hcdn + lsnode back into the process.
+  Page-content and location saves additionally retry
   network errors/5xx for ~67s (`withTransientRetry` in
   `frontend/src/api/retry.ts`), which also covers deploy restarts that no
   keep-alive can prevent. Note `instrumentation.ts` must live in `src/` here
   (Next derives its scan root from the parent of `src/app`).
+  After a deploy you may still see an occasional
+  `lsnode: no request in 300 seconds, exit.` ~300s after a second
+  `[keep-alive] GET ...` boot line: requests pin to one process through
+  hcdn's upstream connection, so a duplicate spawned during rollout receives
+  nothing and dies — harmless as long as `ping received` lines keep arriving
+  on the 240s cadence for the process that serves traffic.
