@@ -34,3 +34,37 @@ process.on("SIGTERM", () => {
     console.log("Process terminated");
   });
 });
+
+// Production keep-alive: Hostinger's lsnode exits the process after 300s
+// without a request ("lsnode: no request in 300 seconds, exit."), and the
+// first request during the restart window is refused — the admin then shows
+// a failed save for a payload that was never delivered (observed 2026-12-29).
+// Ping our own /healthz every 4 minutes so the app never idles out. The
+// frontend keeps itself alive the same way (frontend/instrumentation.ts).
+if (config.env === "production") {
+  const globals = globalThis as typeof globalThis & { __ymaKeepAlive?: boolean };
+  if (!globals.__ymaKeepAlive) {
+    globals.__ymaKeepAlive = true;
+    const baseUrl = (
+      process.env.PUBLIC_API_URL || "https://api.ymabouncycastles.uk"
+    ).replace(/\/+$/, "");
+    const intervalMs = 4 * 60 * 1000;
+    console.log(`[keep-alive] GET ${baseUrl}/healthz every ${intervalMs / 1000}s`);
+    const loop = () => {
+      setTimeout(async () => {
+        try {
+          // Cache-buster so no proxy can answer from cache — only a request
+          // reaching this process resets lsnode's idle counter.
+          await fetch(`${baseUrl}/healthz?t=${Date.now()}`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(10_000),
+          });
+        } catch {
+          // The process is up (this code is running); retry in 4 min.
+        }
+        loop();
+      }, intervalMs);
+    };
+    loop();
+  }
+}

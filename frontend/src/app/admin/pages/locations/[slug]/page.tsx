@@ -20,6 +20,7 @@ import {
   PageSection,
   upsertPageContent,
 } from "@/services/pageContent.service";
+import { withTransientRetry } from "@/api/retry";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -31,6 +32,13 @@ const LOCATION_BLOCK_TYPES = [
   "locationHero",
   "locationBody",
 ];
+
+/** Toast text that includes the server's reason when it sent one. */
+function failureMessage(error: unknown, fallback: string): string {
+  const detail = (error as { response?: { data?: { message?: string } } })
+    ?.response?.data?.message;
+  return detail ? `${fallback}: ${detail}` : fallback;
+}
 
 export default function EditLocationPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -186,20 +194,22 @@ export default function EditLocationPage() {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const { data } = await api.patch(`/locations/${location._id}`, {
-        name,
-        place,
-        heading,
-        description,
-        content,
-        metaTitle,
-        metaDescription,
-        isActive,
-        mapQuery,
-        mapZoom,
-        servicePostcodes,
-        ...(urlSlug.trim() ? { slug: urlSlug.trim() } : {}),
-      });
+      const { data } = await withTransientRetry(() =>
+        api.patch(`/locations/${location._id}`, {
+          name,
+          place,
+          heading,
+          description,
+          content,
+          metaTitle,
+          metaDescription,
+          isActive,
+          mapQuery,
+          mapZoom,
+          servicePostcodes,
+          ...(urlSlug.trim() ? { slug: urlSlug.trim() } : {}),
+        }),
+      );
       return data;
     },
     onSuccess: (data) => {
@@ -215,8 +225,12 @@ export default function EditLocationPage() {
         router.replace(`/admin/pages/locations/${savedSlug}`);
       }
     },
-    onError: () => {
-      notify({ title: "Error", message: "Failed to update location", variant: "error" });
+    onError: (error) => {
+      notify({
+        title: "Error",
+        message: failureMessage(error, "Failed to update location"),
+        variant: "error",
+      });
     },
   });
 
@@ -234,10 +248,10 @@ export default function EditLocationPage() {
         variant: "success",
       });
     },
-    onError: () => {
+    onError: (error) => {
       notify({
         title: "Error",
-        message: "Failed to save page sections",
+        message: failureMessage(error, "Failed to save page sections"),
         variant: "error",
       });
     },

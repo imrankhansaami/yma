@@ -292,3 +292,16 @@ real order number.
 - Rotate secrets that have appeared in working trees; review `npm audit`
   (known advisories pending).
 - Location pages have ~73% overlapping wording — needs content work.
+- Hostinger's lsnode **exits each app after 300s without a request**
+  (`lsnode: no request in 300 seconds, exit.`). The first request during the
+  restart window (observed up to ~60s) is refused, so an admin save then
+  fails with "Failed to save page sections" for a payload that was never
+  sent — the endpoint itself is fine (observed 2026-12-29 23:42). Both apps
+  keep themselves warm with a 4-minute self-ping: `frontend/src/instrumentation.ts`
+  → `/api/health` (no-store) and `backend/src/server.ts` → `/healthz`.
+  Don't remove them — a `[keep-alive] GET ...` line in each app's runtime
+  logs confirms they run. Page-content and location saves additionally retry
+  network errors/5xx for ~67s (`withTransientRetry` in
+  `frontend/src/api/retry.ts`), which also covers deploy restarts that no
+  keep-alive can prevent. Note `instrumentation.ts` must live in `src/` here
+  (Next derives its scan root from the parent of `src/app`).
