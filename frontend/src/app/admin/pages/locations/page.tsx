@@ -7,7 +7,11 @@ import { useState } from "react";
 import { ArrowRight, Copy, Plus, Trash2, X } from "lucide-react";
 
 import api from "@/api/api";
-import { deletePageContent, getPageContentByKey } from "@/services/pageContent.service";
+import {
+  deletePageContent,
+  getAllPageContent,
+  getPageContentByKey,
+} from "@/services/pageContent.service";
 import { useAdminToast } from "@/components/ui/admin-toast";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 
@@ -33,6 +37,19 @@ export default function LocationPagesAdmin() {
   });
 
   const locations = Array.isArray(data) ? data : [];
+
+  // An active Core Pages record wins at /locations/<slug>, so for those areas
+  // this editor's copy (except postcodes, slug and Active) is not what the live
+  // page renders. Flag them in the list so nobody edits a dead form by accident.
+  const { data: coreServingKeys } = useQuery<Set<string>>({
+    queryKey: ["pageContent", "core"],
+    queryFn: async () => {
+      const list = await getAllPageContent("core");
+      return new Set(
+        list.filter((page) => page.isActive !== false).map((page) => page.pageKey),
+      );
+    },
+  });
 
   // The page being duplicated, and the new area's details.
   const [source, setSource] = useState<AdminLocation | null>(null);
@@ -168,6 +185,14 @@ export default function LocationPagesAdmin() {
                   ) : (
                     <span className="text-green-600">Active</span>
                   )}
+                  {loc.slug && coreServingKeys?.has(loc.slug) ? (
+                    <span
+                      className="ml-2 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
+                      title="The live page at /locations/slug is served from the Core Pages record — the copy in this editor does not appear on the site."
+                    >
+                      Live copy: Core Pages
+                    </span>
+                  ) : null}
                 </p>
               </Link>
               <button
