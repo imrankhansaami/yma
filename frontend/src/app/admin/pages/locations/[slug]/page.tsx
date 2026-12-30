@@ -21,7 +21,7 @@ import {
   upsertPageContent,
 } from "@/services/pageContent.service";
 import { withTransientRetry } from "@/api/retry";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import api from "@/api/api";
@@ -74,6 +74,19 @@ export default function EditLocationPage() {
     queryFn: () => getPageContentByKey("location", slug),
     enabled: !!slug,
   });
+
+  // The area's Core Pages record decides which editor is actually live: an
+  // active core record wins at /locations/<slug> and everything in this form
+  // except postcodes, slug and Active is ignored. Say so before edits are lost.
+  const {
+    data: coreCms,
+    isFetched: coreFetched,
+  } = useQuery({
+    queryKey: ["pageContent", "core", slug],
+    queryFn: () => getPageContentByKey("core", slug),
+    enabled: !!slug,
+  });
+  const coreServesLive = !!coreCms && coreCms.isActive !== false;
 
   const [sections, setSections] = useState<PageSection[]>([]);
   const [useSavedContent, setUseSavedContent] = useState(true);
@@ -294,6 +307,53 @@ export default function EditLocationPage() {
           Active
         </label>
       </div>
+
+      {coreFetched ? (
+        coreServesLive ? (
+          <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <p className="text-sm font-semibold text-amber-900">
+              The live page is served from Core Pages, not from this editor
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-800">
+              <span className="font-mono">/locations/{slug}</span> renders the
+              Core Pages record for this area, so the Page heading, Short
+              description, Page Content, SEO settings, Map and Page Sections on
+              this screen do <strong>not</strong> appear on the site. Still live
+              here: <strong>Postcodes served</strong> (the header menu),{" "}
+              <strong>URL slug</strong> and the <strong>Active</strong> toggle.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href={`/admin/pages/core/${slug}`}
+                className="inline-flex items-center gap-1.5 rounded-md bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800"
+              >
+                Edit the live copy in Core Pages{" "}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <a
+                href={`/locations/${slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-50"
+              >
+                View live page <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <p className="text-sm font-semibold text-emerald-900">
+              {coreCms
+                ? "The Core Pages record for this area is switched off"
+                : "This area has no Core Pages record"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-emerald-800">
+              Everything you edit on this screen is what visitors see at{" "}
+              <span className="font-mono">/locations/{slug}</span>.
+            </p>
+          </div>
+        )
+      ) : null}
 
       <div className="space-y-6">
         <div className="rounded-lg border border-slate-200 p-5 space-y-4">

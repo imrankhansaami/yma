@@ -32,11 +32,20 @@ export default function EditCorePage() {
   const queryClient = useQueryClient();
   const { notify } = useAdminToast();
 
-  const { data: pageContent } = useQuery({
+  const {
+    data: pageContent,
+    isFetched: coreFetched,
+  } = useQuery({
     queryKey: ["pageContent", "core", pageKey],
     queryFn: () => getPageContentByKey("core", pageKey),
     enabled: !!pageKey,
   });
+
+  // An area page's live copy comes from this record while it is active; when it
+  // is hidden (or absent) the /locations/<slug> page falls back to whatever the
+  // Locations editor holds. The banner below must say which of the two is live.
+  const coreServesLive =
+    coreFetched && !!pageContent && pageContent.isActive !== false;
 
   // Pages that were converted to a location page keep this older record, but
   // the public page (and everything worth editing) now lives in Locations.
@@ -137,24 +146,62 @@ export default function EditCorePage() {
         Edit: {pageTitle}
       </h1>
 
-      {locationTwin ? (
-        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <p className="text-sm font-semibold text-amber-900">
-            This page was converted to a location page
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-amber-800">
-            Its public address is{" "}
-            <span className="font-mono">/locations/{locationTwin.slug}</span>.
-            The heading, URL, map and copy are edited in Locations now — changes
-            saved here do not appear on the site.
-          </p>
-          <Link
-            href={`/admin/pages/locations/${locationTwin.slug}`}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800"
-          >
-            Edit the location page <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
+      {locationTwin && coreFetched ? (
+        coreServesLive ? (
+          <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <p className="text-sm font-semibold text-emerald-900">
+              This record is what the live page shows
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-emerald-800">
+              The public address is{" "}
+              <span className="font-mono">/locations/{locationTwin.slug}</span>,
+              served from <strong>this</strong> Core Pages record — the heading,
+              the Page Sections and the SEO fields below all appear on the live
+              page. The Locations editor only controls the postcode menu, the
+              URL slug and the Active toggle for this area.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href={`/admin/pages/locations/${locationTwin.slug}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-50"
+              >
+                Location settings (postcodes, slug, map){" "}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <a
+                href={`/locations/${locationTwin.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-50"
+              >
+                View live page <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <p className="text-sm font-semibold text-amber-900">
+              {pageContent
+                ? "This Core Pages record is switched off"
+                : "This area has no Core Pages record"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-800">
+              The live page at{" "}
+              <span className="font-mono">/locations/{locationTwin.slug}</span>{" "}
+              {pageContent
+                ? "falls back to the Locations editor's copy"
+                : "is built from the Locations editor"}
+              , so the wording edited there is what visitors see — not the
+              sections on this screen.
+            </p>
+            <Link
+              href={`/admin/pages/locations/${locationTwin.slug}`}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800"
+            >
+              Edit the live copy in Locations <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )
       ) : null}
 
       <div className="space-y-6">

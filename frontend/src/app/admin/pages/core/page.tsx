@@ -11,6 +11,7 @@ import { ArrowRight, EyeOff, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 import { useAdminToast } from "@/components/ui/admin-toast";
+import api from "@/api/api";
 
 /** Pages that are built into the site and can always be edited. */
 const BUILT_IN = [
@@ -69,6 +70,22 @@ export default function CorePagesAdmin() {
     queryFn: () => getAllPageContent("core"),
   });
 
+  // Area pages are served at /locations/<slug> (the root /<slug> is a 301), so
+  // the list must print the address that actually works — and flag which record
+  // is the one the live page renders.
+  const { data: areaSlugs } = useQuery<Set<string>>({
+    queryKey: ["locations", "slugs"],
+    queryFn: async () => {
+      const { data } = await api.get("/locations?limit=300&includeInactive=true");
+      const list = Array.isArray(data?.data) ? data.data : [];
+      return new Set(
+        list
+          .map((entry: { slug?: string }) => String(entry?.slug || "").trim())
+          .filter(Boolean),
+      );
+    },
+  });
+
   const rows = useMemo(() => {
     const contentMap = new Map(pageContents.map((p) => [p.pageKey, p]));
     const builtInKeys = new Set(BUILT_IN.map((p) => p.key));
@@ -79,6 +96,7 @@ export default function CorePagesAdmin() {
       path: page.path,
       record: contentMap.get(page.key),
       isBuiltIn: true,
+      isArea: false,
     }));
 
     // Everything imported or created on the fly (the area landing pages, About
@@ -86,16 +104,20 @@ export default function CorePagesAdmin() {
     const extra = pageContents
       .filter((p) => !builtInKeys.has(p.pageKey))
       .sort((a, b) => a.pageKey.localeCompare(b.pageKey))
-      .map((p) => ({
-        key: p.pageKey,
-        title: p.title?.trim() || p.pageKey,
-        path: `/${p.pageKey}`,
-        record: p,
-        isBuiltIn: false,
-      }));
+      .map((p) => {
+        const isArea = !!areaSlugs?.has(p.pageKey);
+        return {
+          key: p.pageKey,
+          title: p.title?.trim() || p.pageKey,
+          path: isArea ? `/locations/${p.pageKey}` : `/${p.pageKey}`,
+          record: p,
+          isBuiltIn: false,
+          isArea,
+        };
+      });
 
     return [...builtIn, ...extra];
-  }, [pageContents]);
+  }, [pageContents, areaSlugs]);
 
   const query = search.trim().toLowerCase();
   const visible = query
@@ -138,6 +160,16 @@ export default function CorePagesAdmin() {
               <div className="min-w-0">
                 <h3 className="flex items-center gap-2 text-sm font-medium text-brand-black-950">
                   <span className="truncate">{page.title}</span>
+                  {page.isArea &&
+                  page.record &&
+                  page.record.isActive !== false ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
+                      title="This record is what the live /locations page renders — edits here appear on the site."
+                    >
+                      Live copy
+                    </span>
+                  ) : null}
                   {page.record && page.record.isActive === false ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
                       <EyeOff className="h-3 w-3" />
