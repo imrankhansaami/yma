@@ -18,7 +18,11 @@ const pageContentPaths = (pageType?: string, pageKey?: string): string[] => {
       return ["/locations", `/locations/${key}`];
     case "core":
     default:
-      return [key === "home" ? "/" : `/${key}`];
+      // Area core pages serve at /locations/<key> after the root-URL flip
+      // (the root is now a 301), so a save must revalidate that path too —
+      // revalidating only /<key> left /locations/<key> stale for up to the
+      // ISR window on every core edit.
+      return [key === "home" ? "/" : `/${key}`, `/locations/${key}`];
   }
 };
 
