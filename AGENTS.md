@@ -237,6 +237,15 @@ real order number.
 
 ## Gotchas
 
+- **The page editors keep their own history.** Every save that actually changes
+  a `PageContent` record snapshots the pre-save state first (last **10 per
+  page**, no-op saves skipped); the Revisions panel at the bottom of the Core
+  and Locations editors can restore any of them, and a restore revalidates the
+  live paths (same ~15–40 s to live as a save). Restoring is itself recorded,
+  so it is undoable. Revisions cover the **sections + SEO/active fields only**
+  — the Locations editor's *Details* fields (Meta Title etc.) live in the
+  `Location` model and are not snapshotted. Admin-only endpoints:
+  `GET/POST /page-content/key/:type/:key/revisions[...]`.
 - **Content saves are near-live.** Every page-content/location save fires
   `revalidatePaths()` (path + fetch tag), so the next fetch sees the edit:
   measured **15–40 s** on 2026-12-31 through the Core editor, the Locations
