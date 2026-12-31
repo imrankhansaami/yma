@@ -48,10 +48,11 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import TextEditor from "@/components/admin/inventory/TextEditor";
 import { useAdminToast } from "@/components/ui/admin-toast";
+import { listMediaLibrary, uploadImage, type MediaImage } from "@/services/media.service";
 import {
   BLOCK_CATALOG,
   BLOCK_LABELS,
@@ -563,8 +564,34 @@ function ImageField({
   value?: string;
   onChange: (v: string) => void;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [showLibrary, setShowLibrary] = useState(false);
+  // null = not fetched yet; [] = fetched but empty (or unavailable).
+  const [images, setImages] = useState<MediaImage[] | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const pickFile = async (file: File) => {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await uploadImage(file));
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err?.message || "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openLibrary = async () => {
+    setShowLibrary(true);
+    if (images === null) {
+      setImages(await listMediaLibrary());
+    }
+  };
+
   return (
-    <label className="block">
+    <div className="block">
       <span className="mb-1 block text-xs font-medium text-slate-600">
         {label}
       </span>
@@ -575,6 +602,38 @@ function ImageField({
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
       />
+      <span className="mt-1.5 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <ImagePlus className="h-3.5 w-3.5" />
+          {busy ? "Uploading…" : "Upload"}
+        </button>
+        <button
+          type="button"
+          onClick={openLibrary}
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <LayoutGrid className="h-3.5 w-3.5" /> Library
+        </button>
+      </span>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) pickFile(file);
+          e.target.value = "";
+        }}
+      />
+      {error ? (
+        <span className="mt-1 block text-[11px] text-red-600">{error}</span>
+      ) : null}
       {value ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -583,7 +642,68 @@ function ImageField({
           className="mt-2 h-20 w-auto rounded-md border border-slate-200 object-cover"
         />
       ) : null}
-    </label>
+
+      {showLibrary ? (
+        <div
+          className="fixed inset-0 z-[210] flex items-start justify-center bg-brand-black-950/40 p-4 pt-14 backdrop-blur-sm"
+          onClick={() => setShowLibrary(false)}
+        >
+          <div
+            className="flex max-h-[80vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <p className="text-sm font-semibold text-brand-black-950">
+                Media library
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowLibrary(false)}
+                className="text-slate-400 hover:text-slate-700"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {images === null ? (
+                <p className="text-sm text-slate-500">Loading images…</p>
+              ) : images.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  No images found in the library yet — use Upload to add one.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {images.map((img) => (
+                    <button
+                      key={img.publicId || img.url}
+                      type="button"
+                      title={img.publicId}
+                      onClick={() => {
+                        onChange(img.url);
+                        setShowLibrary(false);
+                      }}
+                      className="overflow-hidden rounded-lg border border-slate-200 transition-colors hover:border-brand-orange-400 hover:ring-2 hover:ring-brand-orange-200"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={img.url}
+                        alt={img.publicId}
+                        className="h-20 w-full object-cover"
+                        loading="lazy"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400">
+              Images live in Cloudinary. Click one to use it in this block.
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -609,6 +729,129 @@ const ALIGN_OPTIONS = [
   { label: "Left", value: "left" },
   { label: "Center", value: "center" },
   { label: "Right", value: "right" },
+];
+
+/* -------------------------------------------------------------------------- */
+/* Starter layouts (WordPress-style patterns): several pre-wired blocks that  */
+/* are inserted together. Shown in the Add-block dialog, filtered to the      */
+/* block types the current page allows.                                       */
+/* -------------------------------------------------------------------------- */
+
+type PatternBlock = Pick<PageSection, "type" | "title" | "content" | "data">;
+
+const STARTER_PATTERNS: {
+  label: string;
+  description: string;
+  blocks: PatternBlock[];
+}[] = [
+  {
+    label: "FAQ + booking button",
+    description: "Common questions with a call to action underneath",
+    blocks: [
+      {
+        type: "faq",
+        title: "",
+        content: "",
+        data: {
+          eyebrow: "Good to know",
+          title: "Frequently asked questions",
+          items: [
+            {
+              question: "How far in advance should I book?",
+              answer: "As soon as you have a date — weekends in summer go first.",
+            },
+            {
+              question: "Do you deliver and set up?",
+              answer: "Yes, delivery, setup and collection are included in the price.",
+            },
+          ],
+        },
+      },
+      {
+        type: "button",
+        title: "",
+        content: "",
+        data: {
+          label: "Check availability",
+          href: "/booking-catalog",
+          variant: "solid",
+          align: "",
+        },
+      },
+    ],
+  },
+  {
+    label: "Why choose us (3 columns)",
+    description: "Three feature cards with icons",
+    blocks: [
+      {
+        type: "featureGrid",
+        title: "",
+        content: "",
+        data: {
+          title: "Why families choose YMA",
+          items: [
+            {
+              icon: "castle",
+              title: "Huge range",
+              description: "Castles, obstacle courses, soft play and more for every age.",
+            },
+            {
+              icon: "shield",
+              title: "Safe and insured",
+              description: "Professionally inspected equipment with public liability cover.",
+            },
+            {
+              icon: "smile",
+              title: "Real people",
+              description: "Friendly local team on the phone from booking to collection.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    label: "Section intro + CTA",
+    description: "A heading with intro copy, then a call-to-action block",
+    blocks: [
+      {
+        type: "pageHeader",
+        title: "",
+        content: "",
+        data: {
+          title: "Your section heading",
+          subtitle: "One or two sentences of intro copy for this part of the page.",
+        },
+      },
+      {
+        type: "cta",
+        title: "",
+        content: "",
+        data: {
+          title: "Ready to book?",
+          body: "Check available dates and reserve online in a couple of minutes.",
+        },
+      },
+    ],
+  },
+  {
+    label: "Product grid",
+    description: "The catalogue of castles, straight from your inventory",
+    blocks: [
+      {
+        type: "productGrid",
+        title: "",
+        content: "",
+        data: {
+          title: "Our most popular castles",
+          subtitle: "",
+          source: "topPicks",
+          limit: 12,
+        },
+      },
+    ],
+  },
 ];
 
 const ROLE_LABELS: Record<TypographyRole, string> = {
@@ -1909,6 +2152,40 @@ export default function BlockEditor({
     setLibraryQuery("");
   };
 
+  /** Insert every block of a starter layout at once, at the chosen position. */
+  const addPatternAt = (
+    pattern: (typeof STARTER_PATTERNS)[number],
+    at: number | "end",
+  ) => {
+    const stamp = Date.now();
+    const blocks: PageSection[] = pattern.blocks.map((entry, i) => {
+      const block: PageSection = {
+        sectionKey: `${entry.type || "block"}-${stamp + i}`,
+        type: entry.type,
+        title: entry.title ?? "",
+        content: entry.content ?? "",
+        order: 0,
+        visible: true,
+        data: JSON.parse(JSON.stringify(entry.data || {})),
+      };
+      if (entry.type === "heading") {
+        block.styles = { typography: { h2: headingStyle("h2") } };
+      }
+      return block;
+    });
+    const next = [...ordered];
+    if (at === "end") next.push(...blocks);
+    else next.splice(at, 0, ...blocks);
+    commit(next);
+    setLibraryFor(null);
+    setLibraryQuery("");
+    notify({
+      title: "Layout added",
+      message: `${blocks.length} blocks added — edit the placeholder copy, then Update.`,
+      variant: "success",
+    });
+  };
+
   const expandAll = () => setCollapsed({});
 
   const collapseAll = () =>
@@ -2073,6 +2350,22 @@ export default function BlockEditor({
   const groups = Array.from(
     new Set(addable.map((entry) => entry.group || "Blocks")),
   );
+
+  // Starter layouts: only offer one when every block it inserts is allowed on
+  // this page (a location page gets its own set of block types).
+  const patterns = STARTER_PATTERNS.filter((pattern) => {
+    if (
+      allowedTypes &&
+      !pattern.blocks.every((entry) =>
+        allowedTypes.includes(String(entry.type || "")),
+      )
+    ) {
+      return false;
+    }
+    const q = libraryQuery.trim().toLowerCase();
+    if (!q) return true;
+    return `${pattern.label} ${pattern.description}`.toLowerCase().includes(q);
+  });
 
   return (
     <div className="space-y-3">
@@ -2477,6 +2770,41 @@ export default function BlockEditor({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4">
+              {patterns.length > 0 ? (
+                <div className="mb-5">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    Starter layouts
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {patterns.map((pattern) => (
+                      <button
+                        key={pattern.label}
+                        type="button"
+                        onClick={() =>
+                          addPatternAt(
+                            pattern,
+                            libraryFor === null ? "end" : libraryFor,
+                          )
+                        }
+                        className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-left transition-colors hover:border-brand-orange-400 hover:bg-brand-orange-50/50"
+                      >
+                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-orange-50 text-brand-orange-600">
+                          <LayoutGrid className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-brand-black-950">
+                            {pattern.label}
+                          </span>
+                          <span className="block text-xs text-slate-500">
+                            {pattern.description}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               {reusable.length > 0 ? (
                 <div className="mb-5">
                   <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">

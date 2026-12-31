@@ -1,8 +1,114 @@
 import PageContent, { IPageContentDocument } from "./pageContent.model";
+import PageContentRevision from "./pageContentRevision.model";
 import Redirect from "../Redirect/redirect.model";
 import ApiError from "../../utils/apiError";
 import { CreatePageContentData, UpdatePageContentData, PageType } from "./pageContent.interface";
 import { normalizeSlug } from "../../utils/slug";
+
+/**
+ * How many pre-save snapshots to keep per page. Ten is plenty to walk back a
+ * botched edit without the collection growing without bound.
+ */
+const REVISIONS_KEPT = 10;
+
+/**
+ * The fields an editor writes. A revision stores exactly these, so a restore
+ * never touches identity fields (pageType/pageKey) or timestamps.
+ */
+const editableSnapshot = (doc: any) => ({
+  title: doc?.title ?? "",
+  metaTitle: doc?.metaTitle ?? "",
+  metaDescription: doc?.metaDescription ?? "",
+  metaKeywords: doc?.metaKeywords ?? "",
+  canonicalUrl: doc?.canonicalUrl ?? "",
+  customJsonLd: doc?.customJsonLd ?? "",
+  isActive: doc?.isActive ?? true,
+  sections: Array.isArray(doc?.sections) ? doc.sections : [],
+});
+
+/**
+ * Store the state a page had BEFORE a save, and trim the history to the last
+ * `REVISIONS_KEPT` snapshots. Called with the pre-save document.
+ */
+const recordRevision = async (
+  pageType: string,
+  pageKey: string,
+  before: any,
+): Promise<void> => {
+  try {
+    const snapshot = editableSnapshot(before);
+    await PageContentRevision.create({
+      pageType,
+      pageKey: pageKey.toLowerCase(),
+      snapshot,
+      sectionCount: snapshot.sections.length,
+    });
+    // Drop everything beyond the newest N for this page.
+    const stale = await PageContentRevision.find({
+      pageType,
+      pageKey: pageKey.toLowerCase(),
+    })
+      .sort({ createdAt: -1 })
+      .skip(REVISIONS_KEPT)
+      .select("_id")
+      .lean();
+    if (stale.length) {
+      await PageContentRevision.deleteMany({
+        _id: { $in: stale.map((d) => d._id) },
+      });
+    }
+  } catch (error) {
+    // A revision must never break the save it is recording.
+    console.error("[pageContent] failed to record revision:", error);
+  }
+};
+
+/**
+ * Revision history for one page, newest first (metadata only — the snapshot
+ * comes back only on restore, so the list stays light).
+ */
+export const listPageContentRevisions = async (
+  pageType: string,
+  pageKey: string,
+) => {
+  return PageContentRevision.find({
+    pageType,
+    pageKey: pageKey.toLowerCase(),
+  })
+    .sort({ createdAt: -1 })
+    .select("createdAt sectionCount")
+    .lean();
+};
+
+/**
+ * Roll a page back to one of its snapshots. The current state is snapshotted
+ * first, so a restore is itself undoable.
+ */
+export const restorePageContentRevision = async (
+  pageType: string,
+  pageKey: string,
+  revisionId: string,
+): Promise<IPageContentDocument> => {
+  const revision = await PageContentRevision.findOne({
+    _id: revisionId,
+    pageType,
+    pageKey: pageKey.toLowerCase(),
+  });
+  if (!revision) {
+    throw new ApiError("Revision not found", 404);
+  }
+
+  const current = await PageContent.findOne({
+    pageType,
+    pageKey: pageKey.toLowerCase(),
+  });
+  if (current) {
+    // Snapshot what is being replaced, so Restore can be undone.
+    await recordRevision(pageType, pageKey, current.toObject());
+  }
+
+  return updatePageContentByKey(pageType, pageKey, revision.snapshot as any);
+};
 
 /**
  * Core page keys that already have a hand-built route, so their address is
@@ -113,11 +219,27 @@ export const updatePageContentByKey = async (
   // "Updating the path 'pageKey' would create a conflict at 'pageKey'".
   const { pageType: _pt, pageKey: _pk, ...fields } = data as any;
 
+  // Snapshot the pre-save state so a bad edit can be rolled back. Skipped for
+  // a brand-new record (there is nothing to roll back to) and when the save
+  // changes nothing, so the history only holds real edits.
+  const existing = await PageContent.findOne({
+    pageType,
+    pageKey: pageKey.toLowerCase(),
+  });
+
   const pageContent = await PageContent.findOneAndUpdate(
     { pageType, pageKey: pageKey.toLowerCase() },
     { $set: fields, $setOnInsert: { pageType, pageKey: pageKey.toLowerCase() } },
     { new: true, upsert: true, runValidators: true },
   );
+
+  if (
+    existing &&
+    JSON.stringify(editableSnapshot(existing.toObject())) !==
+      JSON.stringify(editableSnapshot(pageContent.toObject()))
+  ) {
+    await recordRevision(pageType, pageKey, existing.toObject());
+  }
 
   return pageContent;
 };

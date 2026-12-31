@@ -9,12 +9,13 @@ import {
   PageSection,
 } from "@/services/pageContent.service";
 import BlockEditor from "@/components/admin/pages/BlockEditor";
+import RevisionsPanel from "@/components/admin/pages/RevisionsPanel";
 import { useAdminToast } from "@/components/ui/admin-toast";
 import { normalizeCanonicalSlug } from "@/lib/canonical";
 import { isBuiltInCorePageKey } from "@/lib/core-pages";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "@/api/api";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -71,6 +72,10 @@ export default function EditCorePage() {
 
   const urlIsFixed = isBuiltInCorePageKey(pageKey);
 
+  // Baseline for the "Unsaved changes" chip: what the server last returned.
+  const fieldsRef = useRef<string | null>(null);
+  const sectionsRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (pageContent) {
       setMetaTitle(pageContent.metaTitle || "");
@@ -82,8 +87,46 @@ export default function EditCorePage() {
       setCanonicalUrl(pageContent.canonicalUrl || "");
       setCustomJsonLd(pageContent.customJsonLd || "");
       setSections(pageContent.sections || []);
+      fieldsRef.current = JSON.stringify({
+        metaTitle: pageContent.metaTitle || "",
+        pageTitleValue: pageContent.title || "",
+        urlKey: pageContent.pageKey || pageKey,
+        isActive: pageContent.isActive !== false,
+        metaDescription: pageContent.metaDescription || "",
+        metaKeywords: pageContent.metaKeywords || "",
+        canonicalUrl: pageContent.canonicalUrl || "",
+        customJsonLd: pageContent.customJsonLd || "",
+      });
+      sectionsRef.current = JSON.stringify(pageContent.sections || []);
     }
   }, [pageContent, pageKey]);
+
+  const currentFields = JSON.stringify({
+    metaTitle,
+    pageTitleValue,
+    urlKey,
+    isActive,
+    metaDescription,
+    metaKeywords,
+    canonicalUrl,
+    customJsonLd,
+  });
+  const currentSections = JSON.stringify(sections);
+  const dirty =
+    fieldsRef.current !== null &&
+    (currentFields !== fieldsRef.current ||
+      currentSections !== sectionsRef.current);
+
+  // Leave-page guard while there are unsaved edits, like any CMS.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -106,12 +149,16 @@ export default function EditCorePage() {
     onSuccess: ({ targetKey }) => {
       queryClient.invalidateQueries({ queryKey: ["pageContent"] });
       queryClient.invalidateQueries({ queryKey: ["redirects"] });
+      // The saved state is the new baseline, so the chip returns to
+      // "All changes saved".
+      fieldsRef.current = currentFields;
+      sectionsRef.current = currentSections;
       notify({
-        title: "Success",
+        title: "Updated",
         message:
           targetKey !== pageKey
             ? `Page moved to /${targetKey}. A redirect was added from /${pageKey}.`
-            : "Page saved successfully",
+            : "Saved — the live page picks this up within about a minute.",
         variant: "success",
       });
       if (targetKey !== pageKey) {
@@ -142,9 +189,47 @@ export default function EditCorePage() {
         <ArrowLeft className="h-4 w-4" /> Back to Core Pages
       </Link>
 
-      <h1 className="text-2xl font-semibold text-brand-black-950 mb-6">
-        Edit: {pageTitle}
-      </h1>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-brand-black-950">
+            Edit: {pageTitle}
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ${
+                isActive
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Page: {isActive ? "Live" : "Hidden"}
+            </span>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ${
+                dirty
+                  ? "bg-amber-50 text-amber-700"
+                  : "bg-slate-100 text-slate-500"
+              }`}
+            >
+              {dirty ? "Unsaved changes" : "All changes saved"}
+            </span>
+          </div>
+        </div>
+        <a
+          href={
+            locationTwin
+              ? `/locations/${locationTwin.slug}`
+              : (normalizeCanonicalSlug(urlKey) || pageKey) === "home"
+                ? "/"
+                : `/${normalizeCanonicalSlug(urlKey) || pageKey}`
+          }
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Preview <ExternalLink className="h-3.5 w-3.5" />
+        </a>
+      </div>
 
       {locationTwin && coreFetched ? (
         coreServesLive ? (
@@ -368,9 +453,14 @@ export default function EditCorePage() {
           disabled={mutation.isPending}
           className="rounded-md bg-brand-black-950 px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-black-900 disabled:opacity-50"
         >
-          {mutation.isPending ? "Saving..." : "Save Changes"}
+          {mutation.isPending ? "Saving..." : "Update"}
         </button>
+        <p className="text-xs text-slate-500">
+          Saves the heading, SEO fields and page sections together.
+        </p>
       </div>
+
+      <RevisionsPanel pageType="core" pageKey={pageKey} />
     </div>
   );
 }
