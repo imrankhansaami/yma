@@ -113,3 +113,35 @@ export const extractPublicId = (url: string): string => {
     return "";
   }
 };
+
+/* ---------------------------------- */
+/* MEDIA LIBRARY (admin picker)       */
+/* ---------------------------------- */
+/**
+ * Recent images in the account, newest first, for the admin media picker.
+ * Returns [] if the Search API is unavailable so the picker degrades to
+ * "upload new" instead of breaking the editor.
+ */
+export const listCloudinaryImages = async (
+  limit = 40,
+): Promise<
+  { url: string; publicId: string; createdAt: string; width?: number; height?: number }[]
+> => {
+  try {
+    const result = await cloudinary.search
+      .expression("resource_type:image")
+      .sort_by("created_at", "desc")
+      .max_results(limit)
+      .execute();
+    return (result?.resources ?? []).map((r: any) => ({
+      url: r.secure_url,
+      publicId: r.public_id,
+      createdAt: r.created_at,
+      width: r.width,
+      height: r.height,
+    }));
+  } catch (error) {
+    console.error("Cloudinary library listing failed:", error);
+    return [];
+  }
+};

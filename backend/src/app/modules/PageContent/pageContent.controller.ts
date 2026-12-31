@@ -205,6 +205,51 @@ export const renamePageContentByKey = asyncHandler(
 );
 
 /**
+ * List an admin page's revision history (newest first, metadata only).
+ */
+export const listPageContentRevisions = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { pageType, pageKey } = req.params;
+    const revisions = await pageContentService.listPageContentRevisions(
+      pageType,
+      pageKey,
+    );
+
+    res.status(200).json({
+      success: true,
+      count: revisions.length,
+      data: { revisions },
+    });
+  },
+);
+
+/**
+ * Roll a page back to one of its saved revisions.
+ */
+export const restorePageContentRevision = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { pageType, pageKey, revisionId } = req.params;
+
+    const pageContent = await pageContentService.restorePageContentRevision(
+      pageType,
+      pageKey,
+      revisionId,
+    );
+
+    revalidatePaths(
+      pageContentPaths(pageType, pageKey),
+      [pageContentTag(pageType, pageKey)].filter(Boolean),
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Revision restored",
+      data: { pageContent },
+    });
+  },
+);
+
+/**
  * Delete page content by ID
  */
 export const deletePageContent = asyncHandler(

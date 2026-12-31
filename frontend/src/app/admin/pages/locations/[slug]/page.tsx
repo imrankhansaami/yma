@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAdminToast } from "@/components/ui/admin-toast";
 import TextEditor from "@/components/admin/inventory/TextEditor";
 import BlockEditor from "@/components/admin/pages/BlockEditor";
+import RevisionsPanel from "@/components/admin/pages/RevisionsPanel";
 import { GENERIC_BLOCK_TYPES } from "@/lib/blocks/types";
 import { locationDisplayName } from "@/lib/locations";
 import { bodyToHtml, heroToHtml } from "@/lib/blocks/locationContent";
@@ -21,9 +22,9 @@ import {
   upsertPageContent,
 } from "@/services/pageContent.service";
 import { withTransientRetry } from "@/api/retry";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "@/api/api";
 
 /** A location page renders its own hero and body, plus any generic blocks. */
@@ -90,6 +91,13 @@ export default function EditLocationPage() {
 
   const [sections, setSections] = useState<PageSection[]>([]);
   const [useSavedContent, setUseSavedContent] = useState(true);
+
+  // One Update button saves the details and the sections together (they used
+  // to be two separate buttons with two toasts, so half a change could land
+  // while the admin believed the whole page had saved). "Unsaved changes" is
+  // derived by comparing the form against what the server last returned.
+  const fieldsRef = useRef<string | null>(null);
+  const sectionsRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!location) return;
@@ -178,10 +186,23 @@ export default function EditLocationPage() {
 
     setSections(nextSections);
     setUseSavedContent(pageContent ? pageContent.isActive !== false : true);
+    // Baseline for the "Unsaved changes" chip: what the server last returned.
+    sectionsRef.current = JSON.stringify({
+      sections: nextSections,
+      useSavedContent: pageContent ? pageContent.isActive !== false : true,
+    });
   }, [pageContent, location, slug]);
 
   useEffect(() => {
     if (location) {
+      const nextMapZoom =
+        typeof location.mapZoom === "number" && location.mapZoom > 0
+          ? location.mapZoom
+          : 12;
+      const nextPostcodes = Array.isArray(location.servicePostcodes)
+        ? location.servicePostcodes.join(", ")
+        : "";
+
       setName(location.name || "");
       setPlace(location.place || "");
       setHeading(location.heading || "");
@@ -191,21 +212,61 @@ export default function EditLocationPage() {
       setMetaDescription(location.metaDescription || "");
       setIsActive(location.isActive ?? true);
       setMapQuery(location.mapQuery || "");
-      setServicePostcodes(
-        Array.isArray(location.servicePostcodes)
-          ? location.servicePostcodes.join(", ")
-          : "",
-      );
+      setServicePostcodes(nextPostcodes);
       setUrlSlug(location.slug || "");
-      setMapZoom(
-        typeof location.mapZoom === "number" && location.mapZoom > 0
-          ? location.mapZoom
-          : 12,
-      );
+      setMapZoom(nextMapZoom);
+
+      // Baseline for the "Unsaved changes" chip, in the same shape as
+      // currentFields below so a clean form compares equal.
+      fieldsRef.current = JSON.stringify({
+        name: location.name || "",
+        place: location.place || "",
+        heading: location.heading || "",
+        description: location.description || "",
+        content: location.content || "",
+        metaTitle: location.metaTitle || "",
+        metaDescription: location.metaDescription || "",
+        isActive: location.isActive ?? true,
+        mapQuery: location.mapQuery || "",
+        mapZoom: nextMapZoom,
+        servicePostcodes: nextPostcodes,
+        urlSlug: location.slug || "",
+      });
     }
   }, [location]);
 
-  const mutation = useMutation({
+  const currentFields = JSON.stringify({
+    name,
+    place,
+    heading,
+    description,
+    content,
+    metaTitle,
+    metaDescription,
+    isActive,
+    mapQuery,
+    mapZoom,
+    servicePostcodes,
+    urlSlug,
+  });
+  const currentSections = JSON.stringify({ sections, useSavedContent });
+  const dirty =
+    fieldsRef.current !== null &&
+    (currentFields !== fieldsRef.current ||
+      currentSections !== sectionsRef.current);
+
+  // Leave-page guard while there are unsaved edits, like any CMS.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const saveAll = useMutation({
     mutationFn: async () => {
       const { data } = await withTransientRetry(() =>
         api.patch(`/locations/${location._id}`, {
@@ -223,12 +284,26 @@ export default function EditLocationPage() {
           ...(urlSlug.trim() ? { slug: urlSlug.trim() } : {}),
         }),
       );
+      // The sections ride along in the same Update, so one click saves the page.
+      await upsertPageContent("location", slug, {
+        sections,
+        isActive: useSavedContent,
+      });
       return data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["locations"] });
       queryClient.invalidateQueries({ queryKey: ["location", slug] });
-      notify({ title: "Success", message: "Location updated successfully", variant: "success" });
+      queryClient.invalidateQueries({ queryKey: ["pageContent"] });
+      // The saved state is the new baseline, so the chip returns to
+      // "All changes saved".
+      fieldsRef.current = currentFields;
+      sectionsRef.current = currentSections;
+      notify({
+        title: "Updated",
+        message: "Saved — the live page picks this up within about a minute.",
+        variant: "success",
+      });
 
       // The address is part of this editor's own URL, so follow the location to
       // its new admin path when the slug changes.
@@ -241,30 +316,7 @@ export default function EditLocationPage() {
     onError: (error) => {
       notify({
         title: "Error",
-        message: failureMessage(error, "Failed to update location"),
-        variant: "error",
-      });
-    },
-  });
-
-  const blocksMutation = useMutation({
-    mutationFn: () =>
-      upsertPageContent("location", slug, {
-        sections,
-        isActive: useSavedContent,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["pageContent"] });
-      notify({
-        title: "Success",
-        message: "Page sections saved successfully",
-        variant: "success",
-      });
-    },
-    onError: (error) => {
-      notify({
-        title: "Error",
-        message: failureMessage(error, "Failed to save page sections"),
+        message: failureMessage(error, "Failed to save the page"),
         variant: "error",
       });
     },
@@ -287,25 +339,67 @@ export default function EditLocationPage() {
         <ArrowLeft className="h-4 w-4" /> Back to Locations
       </Link>
 
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold text-brand-black-950">
-          Edit:{" "}
-          {locationDisplayName(
-            location.name,
-            slug,
-            location.slugAliases,
-            location.place,
-          )}
-        </h1>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            onChange={(e) => setIsActive(e.target.checked)}
-            className="rounded"
-          />
-          Active
-        </label>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-brand-black-950">
+            Edit:{" "}
+            {locationDisplayName(
+              location.name,
+              slug,
+              location.slugAliases,
+              location.place,
+            )}
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ${
+                isActive
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Page: {isActive ? "Live" : "Draft"}
+            </span>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ${
+                useSavedContent
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-700"
+              }`}
+              title="Whether the Page Sections below are shown on the live page."
+            >
+              Sections: {useSavedContent ? "Published" : "Draft"}
+            </span>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ${
+                dirty
+                  ? "bg-amber-50 text-amber-700"
+                  : "bg-slate-100 text-slate-500"
+              }`}
+            >
+              {dirty ? "Unsaved changes" : "All changes saved"}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          <a
+            href={`/locations/${urlSlug.trim() || slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Preview <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="rounded"
+            />
+            Active
+          </label>
+        </div>
       </div>
 
       {coreFetched ? (
@@ -557,8 +651,8 @@ export default function EditLocationPage() {
             The blocks that make up this page, in the order they appear: the
             headline and intro beside the map, the long-form copy, the product
             grid, the call to action, the FAQ, the delivery areas and any map.
-            Drag them to reorder. Unticking &quot;use this saved content&quot;
-            falls back to the copy built into the site.
+            Drag them to reorder. Unticking the box keeps these blocks off the
+            live page (status: Draft) while you work on them.
           </p>
           <label className="flex items-start gap-3">
             <input
@@ -569,7 +663,11 @@ export default function EditLocationPage() {
             />
             <span>
               <span className="block text-sm font-medium text-slate-700">
-                Use this saved content
+                Show these sections on the live page
+              </span>
+              <span className="block text-xs text-slate-500">
+                Published = visitors see these blocks. Draft = they stay hidden
+                until you publish them.
               </span>
             </span>
           </label>
@@ -587,24 +685,27 @@ export default function EditLocationPage() {
               )}`
             }
           />
-          <button
-            type="button"
-            onClick={() => blocksMutation.mutate()}
-            disabled={blocksMutation.isPending}
-            className="rounded-md bg-brand-black-950 px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-black-900 disabled:opacity-50"
-          >
-            {blocksMutation.isPending ? "Saving..." : "Save Page Sections"}
-          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => mutation.mutate()}
-          disabled={mutation.isPending}
-          className="rounded-md bg-brand-black-950 px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-black-900 disabled:opacity-50"
-        >
-          {mutation.isPending ? "Saving..." : "Save Changes"}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => saveAll.mutate()}
+            disabled={saveAll.isPending}
+            className="rounded-md bg-brand-black-950 px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-black-900 disabled:opacity-50"
+          >
+            {saveAll.isPending ? "Saving..." : "Update"}
+          </button>
+          <span className="text-xs text-slate-500">
+            One Update saves the details and the page sections together.
+          </span>
+        </div>
+
+        <RevisionsPanel
+          pageType="location"
+          pageKey={slug}
+          extraInvalidations={[["location", slug]]}
+        />
       </div>
     </div>
   );

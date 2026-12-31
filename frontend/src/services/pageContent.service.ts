@@ -96,3 +96,38 @@ export async function renamePageContent(
 export async function deletePageContent(id: string): Promise<void> {
   await api.delete(`/page-content/${id}`);
 }
+
+export interface PageContentRevision {
+  _id: string;
+  createdAt: string;
+  sectionCount: number;
+}
+
+/** Revision history for one page, newest first (metadata only). */
+export async function listPageContentRevisions(
+  pageType: string,
+  pageKey: string
+): Promise<PageContentRevision[]> {
+  try {
+    const { data } = await api.get(
+      `/page-content/key/${pageType}/${pageKey}/revisions`
+    );
+    return data?.data?.revisions ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Roll a page back to a saved revision. Returns the restored record. */
+export async function restorePageContentRevision(
+  pageType: string,
+  pageKey: string,
+  revisionId: string
+): Promise<PageContent> {
+  const { data } = await withTransientRetry(() =>
+    api.post(
+      `/page-content/key/${pageType}/${pageKey}/revisions/${revisionId}/restore`
+    )
+  );
+  return data?.data?.pageContent ?? data?.data;
+}

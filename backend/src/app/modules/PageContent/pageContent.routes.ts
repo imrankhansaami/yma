@@ -50,6 +50,14 @@ router.put(
   "/key/:pageType/:pageKey",
   pageContentController.upsertPageContentByKey,
 );
+router.get(
+  "/key/:pageType/:pageKey/revisions",
+  pageContentController.listPageContentRevisions,
+);
+router.post(
+  "/key/:pageType/:pageKey/revisions/:revisionId/restore",
+  pageContentController.restorePageContentRevision,
+);
 router.delete("/:id", pageContentController.deletePageContent);
 
 export default router;
