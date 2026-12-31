@@ -15,7 +15,12 @@ import { normalizeCanonicalSlug } from "@/lib/canonical";
 import { isBuiltInCorePageKey } from "@/lib/core-pages";
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import api from "@/api/api";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -77,29 +82,56 @@ export default function EditCorePage() {
   const sectionsRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (pageContent) {
-      setMetaTitle(pageContent.metaTitle || "");
-      setPageTitleValue(pageContent.title || "");
-      setUrlKey(pageContent.pageKey || pageKey);
-      setIsActive(pageContent.isActive !== false);
-      setMetaDescription(pageContent.metaDescription || "");
-      setMetaKeywords(pageContent.metaKeywords || "");
-      setCanonicalUrl(pageContent.canonicalUrl || "");
-      setCustomJsonLd(pageContent.customJsonLd || "");
-      setSections(pageContent.sections || []);
+    if (!coreFetched) return;
+
+    // No record yet (a brand-new area page, or one whose Core record is
+    // missing): the blank form IS the baseline. Without this the chip stayed
+    // on "All changes saved" while typing and the leave-guard never armed.
+    if (!pageContent) {
+      setMetaTitle("");
+      setPageTitleValue("");
+      setUrlKey(pageKey);
+      setIsActive(true);
+      setMetaDescription("");
+      setMetaKeywords("");
+      setCanonicalUrl("");
+      setCustomJsonLd("");
+      setSections([]);
       fieldsRef.current = JSON.stringify({
-        metaTitle: pageContent.metaTitle || "",
-        pageTitleValue: pageContent.title || "",
-        urlKey: pageContent.pageKey || pageKey,
-        isActive: pageContent.isActive !== false,
-        metaDescription: pageContent.metaDescription || "",
-        metaKeywords: pageContent.metaKeywords || "",
-        canonicalUrl: pageContent.canonicalUrl || "",
-        customJsonLd: pageContent.customJsonLd || "",
+        metaTitle: "",
+        pageTitleValue: "",
+        urlKey: pageKey,
+        isActive: true,
+        metaDescription: "",
+        metaKeywords: "",
+        canonicalUrl: "",
+        customJsonLd: "",
       });
-      sectionsRef.current = JSON.stringify(pageContent.sections || []);
+      sectionsRef.current = JSON.stringify([]);
+      return;
     }
-  }, [pageContent, pageKey]);
+
+    setMetaTitle(pageContent.metaTitle || "");
+    setPageTitleValue(pageContent.title || "");
+    setUrlKey(pageContent.pageKey || pageKey);
+    setIsActive(pageContent.isActive !== false);
+    setMetaDescription(pageContent.metaDescription || "");
+    setMetaKeywords(pageContent.metaKeywords || "");
+    setCanonicalUrl(pageContent.canonicalUrl || "");
+    setCustomJsonLd(pageContent.customJsonLd || "");
+    setSections(pageContent.sections || []);
+    fieldsRef.current = JSON.stringify({
+      metaTitle: pageContent.metaTitle || "",
+      pageTitleValue: pageContent.title || "",
+      urlKey: pageContent.pageKey || pageKey,
+      isActive: pageContent.isActive !== false,
+      metaDescription: pageContent.metaDescription || "",
+      metaKeywords: pageContent.metaKeywords || "",
+      canonicalUrl: pageContent.canonicalUrl || "",
+      customJsonLd: pageContent.customJsonLd || "",
+    });
+    sectionsRef.current = JSON.stringify(pageContent.sections || []);
+  }, [pageContent, pageKey, coreFetched]);
 
   const currentFields = JSON.stringify({
     metaTitle,
@@ -117,6 +149,26 @@ export default function EditCorePage() {
     (currentFields !== fieldsRef.current ||
       currentSections !== sectionsRef.current);
 
+  // Broken JSON-LD would reach the live page exactly as typed (and show up as
+  // a rich-result error in Search Console), so flag it here while editing.
+  let jsonLdError: string | null = null;
+  if (customJsonLd.trim()) {
+    try {
+      JSON.parse(customJsonLd);
+    } catch (err) {
+      jsonLdError = `Not valid JSON yet — ${(err as Error).message}`;
+    }
+  }
+
+  // The beforeunload guard only covers closing the tab: the Back link and the
+  // banner's shortcuts are in-app navigations and would drop edits silently.
+  const confirmLeave = (event: ReactMouseEvent) => {
+    if (!dirty) return;
+    if (!window.confirm("You have unsaved changes. Leave without saving?")) {
+      event.preventDefault();
+    }
+  };
+
   // Leave-page guard while there are unsaved edits, like any CMS.
   useEffect(() => {
     if (!dirty) return;
@@ -131,7 +183,9 @@ export default function EditCorePage() {
   const mutation = useMutation({
     mutationFn: async () => {
       const targetKey = normalizeCanonicalSlug(urlKey) || pageKey;
-      if (targetKey !== pageKey) {
+      // A record that does not exist yet is created at the target key by the
+      // PUT below — there is nothing to rename (the rename would 404).
+      if (pageContent && targetKey !== pageKey) {
         await renamePageContent("core", pageKey, targetKey);
       }
       const saved = await upsertPageContent("core", targetKey, {
@@ -180,6 +234,13 @@ export default function EditCorePage() {
     },
   });
 
+  // The form is seeded from the record below, so render nothing until it has
+  // arrived — otherwise the editor flashes blank and a keystroke typed in that
+  // window is overwritten by the seed.
+  if (!coreFetched) {
+    return <div className="p-6 text-sm text-slate-500">Loading...</div>;
+  }
+
   const pageTitle =
     pageContent?.title?.trim() || PAGE_TITLES[pageKey] || pageKey;
 
@@ -187,6 +248,7 @@ export default function EditCorePage() {
     <div className="p-6 max-w-4xl">
       <Link
         href="/admin/pages/core"
+        onClick={confirmLeave}
         className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 mb-4"
       >
         <ArrowLeft className="h-4 w-4" /> Back to Core Pages
@@ -218,20 +280,37 @@ export default function EditCorePage() {
             </span>
           </div>
         </div>
-        <a
-          href={
-            locationTwin
-              ? `/locations/${locationTwin.slug}`
-              : (normalizeCanonicalSlug(urlKey) || pageKey) === "home"
-                ? "/"
-                : `/${normalizeCanonicalSlug(urlKey) || pageKey}`
-          }
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Preview <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        <div className="flex items-center gap-2">
+          <a
+            href={
+              locationTwin
+                ? `/locations/${locationTwin.slug}`
+                : (normalizeCanonicalSlug(urlKey) || pageKey) === "home"
+                  ? "/"
+                  : `/${normalizeCanonicalSlug(urlKey) || pageKey}`
+            }
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Preview <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+          {/* Saving used to mean scrolling past every block to the button at
+              the bottom; keep one in reach up here. */}
+          <button
+            type="button"
+            onClick={() => mutation.mutate()}
+            disabled={mutation.isPending || !dirty}
+            title={
+              dirty
+                ? "Saves the heading, SEO fields and page sections together"
+                : "Everything is already saved"
+            }
+            className="rounded-md bg-brand-black-950 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-black-900 disabled:opacity-50"
+          >
+            {mutation.isPending ? "Saving..." : "Update"}
+          </button>
+        </div>
       </div>
 
       {locationTwin && coreFetched ? (
@@ -251,6 +330,7 @@ export default function EditCorePage() {
             <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 href={`/admin/pages/locations/${locationTwin.slug}`}
+                onClick={confirmLeave}
                 className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-50"
               >
                 Location settings (postcodes, slug, map){" "}
@@ -284,6 +364,7 @@ export default function EditCorePage() {
             </p>
             <Link
               href={`/admin/pages/locations/${locationTwin.slug}`}
+              onClick={confirmLeave}
               className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800"
             >
               Edit the live copy in Locations <ArrowRight className="h-3.5 w-3.5" />
@@ -389,6 +470,18 @@ export default function EditCorePage() {
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               maxLength={120}
             />
+            <p className="mt-1 flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500">
+                Google shows roughly the first 60 characters.
+              </span>
+              <span
+                className={`shrink-0 font-medium ${
+                  metaTitle.length > 60 ? "text-amber-600" : "text-slate-400"
+                }`}
+              >
+                {metaTitle.length}/120
+              </span>
+            </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -401,6 +494,20 @@ export default function EditCorePage() {
               rows={3}
               maxLength={320}
             />
+            <p className="mt-1 flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500">
+                Google shows roughly the first 160 characters.
+              </span>
+              <span
+                className={`shrink-0 font-medium ${
+                  metaDescription.length > 160
+                    ? "text-amber-600"
+                    : "text-slate-400"
+                }`}
+              >
+                {metaDescription.length}/320
+              </span>
+            </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -434,6 +541,16 @@ export default function EditCorePage() {
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm font-mono"
               rows={4}
             />
+            {jsonLdError ? (
+              <p className="mt-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800">
+                {jsonLdError} — this would be published exactly as typed.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-slate-500">
+                Added to the page as-is. Leave it blank to let the site generate
+                the schema itself.
+              </p>
+            )}
           </div>
         </div>
 
@@ -447,19 +564,25 @@ export default function EditCorePage() {
             eye icon to hide a block without deleting it.
           </p>
 
-          <BlockEditor sections={sections} onChange={setSections} />
+          <BlockEditor
+            sections={sections}
+            onChange={setSections}
+            pageHeading={pageTitleValue}
+          />
         </div>
 
         <button
           type="button"
           onClick={() => mutation.mutate()}
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || !dirty}
           className="rounded-md bg-brand-black-950 px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-black-900 disabled:opacity-50"
         >
           {mutation.isPending ? "Saving..." : "Update"}
         </button>
         <p className="text-xs text-slate-500">
-          Saves the heading, SEO fields and page sections together.
+          {dirty
+            ? "Saves the heading, SEO fields and page sections together."
+            : "Everything is already saved — the live page picks up changes within about a minute."}
         </p>
       </div>
 
