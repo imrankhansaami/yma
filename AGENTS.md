@@ -237,6 +237,14 @@ real order number.
 
 ## Gotchas
 
+- **Content saves are near-live.** Every page-content/location save fires
+  `revalidatePaths()` (path + fetch tag), so the next fetch sees the edit:
+  measured **15–40 s** on 2026-12-31 through the Core editor, the Locations
+  editor (both "Save Page Sections" and "Save Changes") and a repeat edit on an
+  already-warm CDN — no 5-minute ISR wait, no manual purge needed. What still
+  bites is the **browser's own copy**: responses are
+  `Cache-Control: public, max-age=3600`, so a tab/returning visitor can show
+  the old page for up to an hour — hard-refresh (Ctrl+Shift+R) after editing.
 - The CDN caches HTML for up to an hour; admin content edits can lag that
   long. `/api/revalidate` only clears Next's own cache, and a redeploy does
   NOT necessarily purge the CDN's HTML copy (observed on /checkout: new build
