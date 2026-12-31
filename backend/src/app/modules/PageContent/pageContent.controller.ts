@@ -1,30 +1,8 @@
 import { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler";
 import * as pageContentService from "./pageContent.service";
-import { pageContentTag, revalidatePaths } from "../../utils/revalidate";
 import ApiError from "../../utils/apiError";
 import { LocationModel } from "../Location/location.model";
-
-/**
- * Map a PageContent record to the public paths whose ISR cache it affects.
- */
-const pageContentPaths = (pageType?: string, pageKey?: string): string[] => {
-  const key = String(pageKey || "").trim();
-  if (!key) return [];
-  switch (pageType) {
-    case "category":
-      return ["/booking-catalog", `/booking-catalog/${key}`];
-    case "location":
-      return ["/locations", `/locations/${key}`];
-    case "core":
-    default:
-      // Area core pages serve at /locations/<key> after the root-URL flip
-      // (the root is now a 301), so a save must revalidate that path too —
-      // revalidating only /<key> left /locations/<key> stale for up to the
-      // ISR window on every core edit.
-      return [key === "home" ? "/" : `/${key}`, `/locations/${key}`];
-  }
-};
 
 /**
  * Create page content
@@ -32,13 +10,6 @@ const pageContentPaths = (pageType?: string, pageKey?: string): string[] => {
 export const createPageContent = asyncHandler(
   async (req: Request, res: Response) => {
     const pageContent = await pageContentService.createPageContent(req.body);
-
-    const pageType = (pageContent as any)?.pageType ?? req.body.pageType;
-    const pageKey = (pageContent as any)?.pageKey ?? req.body.pageKey;
-    revalidatePaths(
-      pageContentPaths(pageType, pageKey),
-      [pageContentTag(pageType, pageKey)].filter(Boolean),
-    );
 
     res.status(201).json({
       success: true,
@@ -128,10 +99,6 @@ export const updatePageContent = asyncHandler(
       req.body,
     );
 
-    const pt = (pageContent as any)?.pageType;
-    const pk = (pageContent as any)?.pageKey;
-    revalidatePaths(pageContentPaths(pt, pk), [pageContentTag(pt, pk)].filter(Boolean));
-
     res.status(200).json({
       success: true,
       message: "Page content updated successfully",
@@ -149,11 +116,6 @@ export const upsertPageContentByKey = asyncHandler(
       req.params.pageType,
       req.params.pageKey,
       req.body,
-    );
-
-    revalidatePaths(
-      pageContentPaths(req.params.pageType, req.params.pageKey),
-      [pageContentTag(req.params.pageType, req.params.pageKey)].filter(Boolean),
     );
 
     res.status(200).json({
@@ -182,20 +144,6 @@ export const renamePageContentByKey = asyncHandler(
     const oldKey = String(pageKey).toLowerCase();
     const newKey = String(pageContent.pageKey).toLowerCase();
 
-    revalidatePaths(
-      [
-        ...pageContentPaths(pageType, oldKey),
-        ...pageContentPaths(pageType, newKey),
-        // The sitemap lists core pages by key, so it changes with the move.
-        "/sitemap.xml",
-      ],
-      [
-        pageContentTag(pageType, oldKey),
-        pageContentTag(pageType, newKey),
-        "redirects",
-      ].filter(Boolean),
-    );
-
     res.status(200).json({
       success: true,
       message: "Page address changed successfully",
@@ -210,19 +158,6 @@ export const renamePageContentByKey = asyncHandler(
 export const deletePageContent = asyncHandler(
   async (req: Request, res: Response) => {
     const deleted = await pageContentService.deletePageContent(req.params.id);
-
-    // Revalidate the path the record was served at, so the page stops serving
-    // its cached copy and falls back to the built-in content (or 404s).
-    revalidatePaths(
-      [
-        ...pageContentPaths((deleted as any)?.pageType, (deleted as any)?.pageKey),
-        "/sitemap.xml",
-      ],
-      [
-        pageContentTag((deleted as any)?.pageType, (deleted as any)?.pageKey),
-        "redirects",
-      ].filter(Boolean),
-    );
 
     res.status(200).json({
       success: true,

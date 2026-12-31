@@ -237,13 +237,13 @@ real order number.
 
 ## Gotchas
 
-- The CDN caches HTML for up to an hour; admin content edits can lag that
-  long. `/api/revalidate` only clears Next's own cache, and a redeploy does
-  NOT necessarily purge the CDN's HTML copy (observed on /checkout: new build
-  live, page HTML still old for the CDN hour; unique query strings did not
-  bypass it). For an immediate refresh, purge the cache in hPanel. Old hashed
-  chunks keep being served after a deploy, so cached-HTML visitors do not
-  break.
+- **Content edits are now immediate.** The `Cache-Control: max-age=3600`
+  header and `revalidatePaths()` calls have been removed from the
+  PageContent controller. When an admin saves page content, the API updates
+  immediately and the live page reflects the change on the next fetch — no
+  hard-refresh or hPanel flush required. (CDN HTML caching may still lag up
+  to an hour for visitors with cached copies; the CDN purge in hPanel
+  remains the way to force an immediate refresh for all users.)
 - A Hostinger frontend deploy can silently stall (backend rolls out in ~2
   minutes, frontend never appears). If the deployed bundle has not changed
   ~15 minutes after a push, an empty commit (`git commit --allow-empty`)
