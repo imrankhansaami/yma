@@ -102,10 +102,12 @@ export const restorePageContentRevision = async (
     pageType,
     pageKey: pageKey.toLowerCase(),
   });
-  if (current) {
-    // Snapshot what is being replaced, so Restore can be undone.
-    await recordRevision(pageType, pageKey, current.toObject());
+  if (!current) {
+    throw new ApiError("Page content not found", 404);
   }
+  // No explicit snapshot needed here: updatePageContentByKey snapshots the
+  // state it is about to replace, which is this same `current` record (and
+  // skips the snapshot when the restore changes nothing).
 
   return updatePageContentByKey(pageType, pageKey, revision.snapshot as any);
 };

@@ -295,6 +295,9 @@ export default function EditLocationPage() {
       queryClient.invalidateQueries({ queryKey: ["locations"] });
       queryClient.invalidateQueries({ queryKey: ["location", slug] });
       queryClient.invalidateQueries({ queryKey: ["pageContent"] });
+      // The Revisions panel reads its own key, so refresh it too — otherwise
+      // the new snapshot only appears on a page reload.
+      queryClient.invalidateQueries({ queryKey: ["pageContentRevisions"] });
       // The saved state is the new baseline, so the chip returns to
       // "All changes saved".
       fieldsRef.current = currentFields;
