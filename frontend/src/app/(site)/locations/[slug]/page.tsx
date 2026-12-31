@@ -171,7 +171,7 @@ async function fetchLocationBySlug(slug: string): Promise<ApiLocation | null> {
     const baseUrl = process.env.NEXT_PUBLIC_SERVER_URI;
     if (!baseUrl) return null;
     const res = await fetch(`${baseUrl}/api/v1/locations/slug/${slug}`, {
-      next: { revalidate: 300 },
+      cache: "no-store",
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -321,7 +321,7 @@ export async function generateMetadata({
   };
 }
 
-export const revalidate = 300;
+export const revalidate = 0;
 
 // Prerender every locality, including the postcode pages (cm20, rm11 …). Those
 // are the ones served on demand today, and an on-demand render streams the HTML
@@ -333,7 +333,7 @@ export async function generateStaticParams(): Promise<Params[]> {
     if (!baseUrl) return [];
 
     const res = await fetch(`${baseUrl}/api/v1/locations?limit=500`, {
-      next: { revalidate },
+      cache: "no-store",
     });
     if (!res.ok) return [];
 
