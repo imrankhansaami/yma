@@ -852,6 +852,35 @@ const STARTER_PATTERNS: {
       },
     ],
   },
+  {
+    label: "Area page: castles + map",
+    description:
+      "What area pages were missing — a product grid, then a Google map. Set the Map location to the area before saving",
+    blocks: [
+      {
+        type: "productGrid",
+        title: "",
+        content: "",
+        data: {
+          title: "Bouncy castles for hire in your area",
+          subtitle: "Our top-booked castles, loved by kids and parents alike.",
+          source: "topPicks",
+          limit: 12,
+        },
+      },
+      {
+        type: "map",
+        title: "",
+        content: "",
+        data: {
+          // A blank map renders nothing on a core page, so the pattern ships a
+          // real (but generic) pin the author swaps for the area name.
+          query: "Enfield, London, UK",
+          zoom: 13,
+        },
+      },
+    ],
+  },
 ];
 
 const ROLE_LABELS: Record<TypographyRole, string> = {
