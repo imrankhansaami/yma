@@ -273,6 +273,14 @@ real order number.
   `isEmptyCopy()` in `components/blocks/Copy.tsx` treats tags-only values as
   empty (an `<img>` still counts as content); use it for any copy-field
   truthiness check, and `Copy` now applies it automatically.
+- **TipTap v3's `setContent` emits an update by default** (v2 defaulted to
+  `false`). `TextEditor.tsx` therefore wraps its value-sync effect in a
+  `syncing` ref guard — without it the echo fires `onChange` and a no-op
+  "Save Page Sections" persists the *normalized* display value
+  (`<li>x</li>` → `<li><p>x</p></li>`) as if the author had typed it. This
+  leaked a display-only prefill into Clayhall's `locationBody.occasionsHtml`
+  on 2027-01-01 (reverted). Keep the guard if you touch `TextEditor`, and
+  never let editor display values reach `sections` state except by typing.
 
 ## Docs
 
