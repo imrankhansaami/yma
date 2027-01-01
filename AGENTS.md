@@ -151,13 +151,17 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
 - Destinations are published core pages (`pagecontents` type core, isActive).
   An area is listed only when its core page exists: `servicePostcodes` is set
   only on those location records.
-- **What serves at `/locations/<slug>`:** the area's **core page content**
-  (Admin → Pages → Core Pages) whenever that record is active — the route
-  renders it with the core wording and a `/locations/<slug>` canonical. Only
-  areas without an active core record (e.g. Ongar, whose core page is off)
-  fall through to the location-page renderer (Admin → Pages → Locations).
-  Decision: the client chose "keep current wording", so core content wins —
-  do not flip this priority without asking.
+- **What serves at `/locations/<slug>`:** the area's **location record**
+  (Admin → Pages → Locations) — body blocks, H1 and metadata. Decision: the
+  client chose **"Locations editor wins" on 2027-01-01**, reversing the earlier
+  "keep current wording / core wins" rule — on 70 shadowed pages
+  Locations-editor saves were invisible because the route served the active
+  core record instead. An active core record with the same key no longer takes
+  over this route (both `generateMetadata` and the page body were changed in
+  `frontend/src/app/(site)/locations/[slug]/page.tsx`); core records stay
+  `isActive` because the header menu and root redirects still use them.
+  Before/after diff of the affected pages (kept outside the repo):
+  `C:\Users\imran\Documents\yma\screenshots\core-vs-location-diff.html`.
 - **Root URLs redirect:** `/<slug>` → `/locations/<slug>` (301) for all 99
   menu areas, applied through the `redirects` collection. Alias redirects
   (postcode districts, old slugs) target `/locations/<slug>` directly so they
@@ -170,11 +174,12 @@ One table drives everything: `DELIVERY_TIME_OPTIONS` in
 - Membership comes from `servicePostcodes` (Admin → Pages → Locations,
   "Postcodes served"); an area can serve several districts — Barnet under EN4
   and EN5, one page.
-- Restoring a converted area page now means: set its core record
-  `isActive: true` (content appears at `/locations/<slug>`; the root URL
-  keeps301-ing there). The old rule — deleting a `/<slug> -> /locations/<slug>`
-  redirect to un-block the root — applied when root pages were canonical and
-  is obsolete.
+- Restoring a converted area page now means: make sure its **location record**
+  exists (that record serves the content and metadata at `/locations/<slug>`)
+  and set its core record `isActive: true` to re-list it in the header menu —
+  the root URL keeps301-ing there either way. The old rule — deleting a
+  `/<slug> -> /locations/<slug>` redirect to un-block the root — applied when
+  root pages were canonical and is obsolete.
 - The postcode execution sheet is the source of truth for area URLs and
   memberships: the menu links the sheet's slugs (singular/plural exactly as
   listed) under `/locations/`, and old slugs 301 to the final URL. 99 areas
@@ -297,6 +302,16 @@ real order number.
   visibility.
 
 ## Open items
+
+- 7 core records (`bouncy-castle-hire-in-barking-2`,
+  `bouncy-castles-hire-in-barnet-en4en5`, `bouncy-castle-hire-in-cockfoster`,
+  `bouncy-castle-hire-in-east-ham-e7`, `bouncy-castles-hire-in-south-woodford-e18`,
+  `bouncy-castle-hire-in-stepney-green-e1`, `bouncy-castles-hire-in-waltham-abbey-en9`)
+  point at `/locations/<slug>` URLs that **404 at origin** — their location
+  catalogue entry is missing, so neither core nor location content can ever
+  serve there (found 2027-01-01). Recreate the location entry or delete the
+  core record. Related: the API/CDN serves inconsistent cached copies for a
+  few of these slugs (same URL → 200/404 alternating) — origin says 404.
 
 - Register the Google OAuth callback URL
   (`https://ymabouncycastles.uk/api/v1/auth/google/callback`) in Google Cloud

@@ -2,16 +2,13 @@ import ReserveNowBtn from "@/components/common/btn/ReserveNowBtn";
 import CtaReadySection from "@/components/sections/CtaReadySection";
 import DynamicOneStopPartyShop from "@/components/sections/DynamicOneStopPartyShop";
 import { BreadcrumbJsonLd } from "@/components/seo/JsonLd";
-import { ChevronRight, Home } from "lucide-react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { Home } from "lucide-react";
 
 import LocationDetailClient from "./LocationDetailClient";
 import WhatsappBtn from "@/components/common/btn/WhatsappBtn";
 import { RichText } from "@/components/common/RichText";
-import { CmsJsonLd } from "@/components/common/CmsJsonLd";
-import { CmsSections } from "@/components/common/CmsSections";
 import {
   LocationBodyBlock,
   LocationHeroBlock,
@@ -104,64 +101,12 @@ export async function generateMetadata({
     resolvedLocation?.place,
   );
 
-  const [coreCms, defaults] = await Promise.all([
-    fetchPageContent("core", canonicalSlug),
-    getSeoDefaults(),
-  ]);
+  const defaults = await getSeoDefaults();
 
-  // Area pages with a published core record serve that core content at this
-  // URL (the root URL 301s here), so their metadata comes from the core page
-  // and keeps today's wording — only the canonical moves under /locations.
-  if (coreCms) {
-    const heading = coreCms.title?.trim() || locationName;
-    const coreTitle = buildSeoTitle(
-      coreCms.metaTitle?.trim() || heading,
-      defaults.siteName,
-    );
-    const coreDescription =
-      coreCms.metaDescription?.trim() ||
-      `${heading} from YMA Bouncy Castles — safe, PIPA-tested inflatables delivered and set up by our own team.`;
-    const coreCanonical = joinCanonicalPath(["locations", canonicalSlug]);
-
-    return {
-      title: { absolute: coreTitle },
-      description: coreDescription,
-      keywords: (coreCms.metaKeywords || "")
-        .split(",")
-        .map((k) => k.trim())
-        .filter(Boolean),
-      authors: [{ name: defaults.siteName }],
-      creator: defaults.siteName,
-      publisher: defaults.siteName,
-      applicationName: defaults.siteName,
-      category: "Locations",
-      referrer: "origin-when-cross-origin",
-      alternates: { canonical: coreCanonical },
-      openGraph: {
-        title: coreTitle,
-        description: coreDescription,
-        url: `${defaults.defaultCanonicalBaseUrl}${coreCanonical}`,
-        type: "website",
-        siteName: defaults.siteName,
-        locale: "en_GB",
-        images: [
-          {
-            url: "/og-image.jpg",
-            width: 1200,
-            height: 630,
-            alt: heading,
-          },
-        ],
-      },
-      twitter: {
-        card: "summary_large_image",
-        title: coreTitle,
-        description: coreDescription,
-        images: ["/og-image.jpg"],
-      },
-    };
-  }
-
+  // The location record owns this URL's metadata (Admin → Pages → Locations).
+  // An active core record with the same key no longer takes over: the client
+  // chose "Locations editor wins" on 2027-01-01 (previously core content
+  // won here, which made Locations-editor saves look like they never landed).
   const metaCode = locationQueryValue(resolvedLocation?.name, canonicalSlug);
   // Editor leftovers like "<p></p>" count as empty here too, so junk never
   // reaches <title> or the meta description.
@@ -284,49 +229,10 @@ export default async function LocationDetailPage({
     resolvedLocation?.place,
   );
 
-  // Area pages with a published core record serve that core record's content
-  // at this URL — the root URL 301s here, so visitors keep seeing exactly the
-  // wording they see today (Admin → Pages → Core Pages remains the source).
-  // Only locations without an active core record (e.g. a converted area whose
-  // core page is off) fall through to the location-page rendering below.
-  const coreCms = await fetchPageContent("core", canonicalSlug);
-  if (coreCms) {
-    const heading = coreCms.title?.trim() || locationName;
-    const showCatalogue = canonicalSlug.startsWith("bouncy-castles-hire");
-
-    return (
-      <main className="cms-page bg-white text-brand-ink-900 font-inter mt-16 md:mt-28">
-        <CmsJsonLd
-          jsonLd={coreCms.customJsonLd}
-          id={`custom-jsonld-${canonicalSlug}`}
-        />
-
-        <div className="mx-auto w-full max-w-[1100px] px-4 sm:px-6 py-10 sm:py-14">
-          <div className="flex items-center gap-2 text-[13px] text-brand-gray-600">
-            <Link href="/" className="hover:text-brand-ink-900">
-              <Home className="h-4 w-4" />
-            </Link>
-            <ChevronRight className="h-4 w-4 text-brand-gray-300" />
-            <span className="text-[14px]">{heading}</span>
-          </div>
-
-          <h1 className="mt-5 font-inter font-semibold text-[26px] sm:text-[32px] md:text-[36px] leading-tight text-brand-ink-900">
-            {heading}
-          </h1>
-
-          <CmsSections
-            sections={coreCms.sections}
-            className="w-full pt-8 pb-2 font-inter"
-          />
-        </div>
-
-        {showCatalogue ? <DynamicOneStopPartyShop /> : null}
-
-        <CtaReadySection />
-      </main>
-    );
-  }
-
+  // This URL serves the location record (Admin → Pages → Locations). An
+  // active core record with the same key no longer takes over here — the
+  // client chose "Locations editor wins" on 2027-01-01, so edits in the
+  // Locations editor reach the live page.
   const locationQuery = locationQueryValue(resolvedLocation?.name, canonicalSlug);
 
   // The H1: an override typed in the admin wins, otherwise the automatic one.
