@@ -281,6 +281,13 @@ real order number.
   leaked a display-only prefill into Clayhall's `locationBody.occasionsHtml`
   on 2027-01-01 (reverted). Keep the guard if you touch `TextEditor`, and
   never let editor display values reach `sections` state except by typing.
+- The admin block editor **prefills the copy the live page renders** into
+  empty boxes (`displayBlockData` in `BlockEditor.tsx` mirrors each
+  renderer's built-in defaults: `DEFAULT_CTA`, `defaultHero/defaultBody`,
+  faq/hero/mediaText/newsletter/productGrid/productTabs/categoryTiles/
+  featureGrid defaults). It is **display only** — never written into
+  `sections`, so a no-op save must leave the stored payload byte-identical
+  (verified on a location page and core `home`, 2027-01-01).
 
 ## Docs
 
