@@ -5,7 +5,7 @@ import ReserveNowBtn from "../common/btn/ReserveNowBtn";
 import type { MediaTextContent } from "@/lib/blocks/types";
 import { Copy } from "@/components/blocks/Copy";
 
-const DEFAULT_MEDIA_TEXT: MediaTextContent = {
+export const DEFAULT_MEDIA_TEXT: MediaTextContent = {
   badges: ["All ages", "Safe & insured", "Fast setup"],
   title: "Bouncy Castle Hire in London, Essex & Enfield",
   body: "Friendly, professional rentals for kids and adults with great value and fast service across nearby areas.",

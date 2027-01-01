@@ -68,6 +68,13 @@ import {
   defaultLocationFaq,
 } from "@/lib/blocks/locationFaq";
 import { DEFAULT_CTA } from "@/components/sections/CtaReadySection";
+import { DEFAULT_HERO } from "@/components/sections/HeroSection";
+import { DEFAULT_FEATURES } from "@/components/sections/WhyChoose";
+import { DEFAULT_PRODUCT_GRID } from "@/components/sections/TopPicksSection";
+import { DEFAULT_TILES } from "@/components/sections/PickCastle";
+import { DEFAULT_NEWSLETTER } from "@/components/sections/NewsletterSection";
+import { DEFAULT_MEDIA_TEXT } from "@/components/sections/CastleHireSection";
+import { DEFAULT_PRODUCT_TABS } from "@/components/sections/OneStopPartyShop";
 import { isEmptyCopy } from "@/components/blocks/Copy";
 import type {
   BlockStyles,
@@ -164,6 +171,18 @@ function stripTags(value: string) {
 }
 
 /**
+ * A bundled image import (`{ src, width, height }`) as the plain path the live
+ * page requests, so an image default can be shown in a text field.
+ */
+function assetSrc(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "src" in value) {
+    return String((value as { src: unknown }).src);
+  }
+  return "";
+}
+
+/**
  * The copy the live page renders for this block when the saved data is empty —
  * the built-in defaults, computed for display only.
  *
@@ -185,6 +204,96 @@ function displayBlockData(
       ...data,
       title: data.title || DEFAULT_CTA.title,
       body: data.body || DEFAULT_CTA.body,
+    };
+  }
+
+  // Generic section blocks keep their own built-in copy. The renderers merge
+  // it with what is saved (`{ ...DEFAULT, ...content }`) or fall back per
+  // field (`content?.x || DEFAULT.x`) — mirror that here so the fields show
+  // exactly what the live page renders.
+  if (type === "faq") {
+    // FaqBlock: eyebrow/title fall back; intro and items have no default.
+    return {
+      ...data,
+      eyebrow: data.eyebrow || LOCATION_FAQ_EYEBROW,
+      title: data.title || LOCATION_FAQ_TITLE,
+    };
+  }
+
+  if (type === "hero") {
+    // HeroSection: `{ ...DEFAULT_HERO, ...content }`, pills also when empty.
+    const next = { ...DEFAULT_HERO, ...data };
+    if (!Array.isArray(data.pills) || data.pills.length === 0) {
+      next.pills = DEFAULT_HERO.pills.map((pill) => ({ ...pill }));
+    }
+    return next;
+  }
+
+  if (type === "mediaText") {
+    // CastleHireSection: same merge, plus `c.image || Bg1` on empty.
+    const next: AnyRecord = { ...DEFAULT_MEDIA_TEXT, ...data };
+    next.badges = Array.isArray(next.badges) ? [...next.badges] : next.badges;
+    next.listItems = Array.isArray(next.listItems)
+      ? [...next.listItems]
+      : next.listItems;
+    if (isEmptyCopy(String(data.image ?? ""))) {
+      next.image = assetSrc(DEFAULT_MEDIA_TEXT.image);
+    }
+    return next;
+  }
+
+  if (type === "newsletter") {
+    return { ...DEFAULT_NEWSLETTER, ...data };
+  }
+
+  if (type === "productTabs") {
+    return { ...DEFAULT_PRODUCT_TABS, ...data };
+  }
+
+  if (type === "productGrid") {
+    const next = { ...DEFAULT_PRODUCT_GRID, ...data };
+    if (!(Number(next.limit) > 0)) next.limit = DEFAULT_PRODUCT_GRID.limit;
+    return next;
+  }
+
+  if (type === "categoryTiles") {
+    // PickCastle: title/subtitle per-field fallback; empty tiles render the
+    // default set, and each tile falls back to its default image by index.
+    const next: AnyRecord = {
+      ...data,
+      title: data.title || DEFAULT_TILES.title,
+      subtitle: data.subtitle || DEFAULT_TILES.subtitle,
+    };
+    const tiles = Array.isArray(data.tiles) ? data.tiles : [];
+    if (tiles.length === 0) {
+      next.tiles = DEFAULT_TILES.tiles.map((tile) => ({
+        ...tile,
+        image: assetSrc(tile.image),
+      }));
+    } else {
+      next.tiles = tiles.map((tile, index) => {
+        const t = (tile && typeof tile === "object" ? tile : {}) as AnyRecord;
+        const fallback =
+          DEFAULT_TILES.tiles[index % DEFAULT_TILES.tiles.length];
+        return {
+          ...t,
+          image: isEmptyCopy(String(t.image ?? ""))
+            ? assetSrc(fallback?.image)
+            : t.image,
+        };
+      });
+    }
+    return next;
+  }
+
+  if (type === "featureGrid") {
+    // WhyChoose: with no items the renderer discards saved copy and shows
+    // the whole default block; with items it renders the content as saved.
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (items.length > 0) return data;
+    return {
+      ...DEFAULT_FEATURES,
+      items: DEFAULT_FEATURES.items.map((item) => ({ ...item })),
     };
   }
 
@@ -1097,17 +1206,17 @@ function BlockFields({
     case "hero":
       return (
         <div className="space-y-3">
-          <Text label="Headline" value={data.title} onChange={(v) => setData({ title: v })} />
-          <TextArea label="Paragraph" value={data.subtitle} onChange={(v) => setData({ subtitle: v })} />
-          <ImageField label="Background image" value={data.backgroundImage} onChange={(v) => setData({ backgroundImage: v })} />
+          <Text label="Headline" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <TextArea label="Paragraph" value={shown.subtitle} onChange={(v) => setData({ subtitle: v })} />
+          <ImageField label="Background image" value={shown.backgroundImage} onChange={(v) => setData({ backgroundImage: v })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Text label="Button label" value={data.bookLabel} onChange={(v) => setData({ bookLabel: v })} />
-            <Text label="Call link label" value={data.callLabel} onChange={(v) => setData({ callLabel: v })} />
-            <Text label="Phone number" value={data.phone} onChange={(v) => setData({ phone: v })} />
+            <Text label="Button label" value={shown.bookLabel} onChange={(v) => setData({ bookLabel: v })} />
+            <Text label="Call link label" value={shown.callLabel} onChange={(v) => setData({ callLabel: v })} />
+            <Text label="Phone number" value={shown.phone} onChange={(v) => setData({ phone: v })} />
           </div>
           <Repeater
             label="Category buttons"
-            items={asArray(data, "pills")}
+            items={asArray(shown, "pills")}
             onChange={(pills) => setData({ pills })}
             makeItem={() => ({ label: "", category: "" })}
             renderItem={(item, update) => (
@@ -1123,11 +1232,11 @@ function BlockFields({
     case "categoryTiles":
       return (
         <div className="space-y-3">
-          <Text label="Heading" value={data.title} onChange={(v) => setData({ title: v })} />
-          <Text label="Subheading" value={data.subtitle} onChange={(v) => setData({ subtitle: v })} />
+          <Text label="Heading" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <Text label="Subheading" value={shown.subtitle} onChange={(v) => setData({ subtitle: v })} />
           <Repeater
             label="Tiles"
-            items={asArray(data, "tiles")}
+            items={asArray(shown, "tiles")}
             onChange={(tiles) => setData({ tiles })}
             makeItem={() => ({ title: "", href: "", image: "" })}
             renderItem={(item, update) => (
@@ -1145,13 +1254,13 @@ function BlockFields({
     case "productGrid":
       return (
         <div className="space-y-3">
-          <Text label="Heading" value={data.title} onChange={(v) => setData({ title: v })} />
-          <Text label="Subheading" value={data.subtitle} onChange={(v) => setData({ subtitle: v })} />
+          <Text label="Heading" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <Text label="Subheading" value={shown.subtitle} onChange={(v) => setData({ subtitle: v })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-slate-600">Source</span>
               <select
-                value={data.source || "topPicks"}
+                value={shown.source || "topPicks"}
                 onChange={(e) => setData({ source: e.target.value })}
                 className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               >
@@ -1164,7 +1273,7 @@ function BlockFields({
               <input
                 type="number"
                 min={1}
-                value={data.limit ?? 16}
+                value={shown.limit ?? 16}
                 onChange={(e) => setData({ limit: Number(e.target.value) })}
                 className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               />
@@ -1176,11 +1285,11 @@ function BlockFields({
     case "featureGrid":
       return (
         <div className="space-y-3">
-          <Text label="Heading" value={data.title} onChange={(v) => setData({ title: v })} />
-          <Text label="Heading (second line)" value={data.titleAccent} onChange={(v) => setData({ titleAccent: v })} />
+          <Text label="Heading" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <Text label="Heading (second line)" value={shown.titleAccent} onChange={(v) => setData({ titleAccent: v })} />
           <Repeater
             label="Features"
-            items={asArray(data, "items")}
+            items={asArray(shown, "items")}
             onChange={(items) => setData({ items })}
             makeItem={() => ({ icon: "castle", title: "", description: "" })}
             renderItem={(item, update) => (
@@ -1212,16 +1321,16 @@ function BlockFields({
     case "mediaText":
       return (
         <div className="space-y-3">
-          <StringList label="Badges" value={data.badges} onChange={(badges) => setData({ badges })} />
-          <Text label="Heading" value={data.title} onChange={(v) => setData({ title: v })} />
-          <RichField label="Paragraph" value={data.body} onChange={(v) => setData({ body: v })} />
-          <StringList label="Bullet points" value={data.listItems} onChange={(listItems) => setData({ listItems })} />
+          <StringList label="Badges" value={shown.badges} onChange={(badges) => setData({ badges })} />
+          <Text label="Heading" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <RichField label="Paragraph" value={shown.body} onChange={(v) => setData({ body: v })} />
+          <StringList label="Bullet points" value={shown.listItems} onChange={(listItems) => setData({ listItems })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Text label="Link text" value={data.linkText} onChange={(v) => setData({ linkText: v })} />
-            <Text label="Link URL" value={data.linkHref} onChange={(v) => setData({ linkHref: v })} />
+            <Text label="Link text" value={shown.linkText} onChange={(v) => setData({ linkText: v })} />
+            <Text label="Link URL" value={shown.linkHref} onChange={(v) => setData({ linkHref: v })} />
           </div>
-          <ImageField label="Image" value={data.image} onChange={(v) => setData({ image: v })} />
-          <Text label="Image alt text" value={data.imageAlt} onChange={(v) => setData({ imageAlt: v })} />
+          <ImageField label="Image" value={shown.image} onChange={(v) => setData({ image: v })} />
+          <Text label="Image alt text" value={shown.imageAlt} onChange={(v) => setData({ imageAlt: v })} />
         </div>
       );
 
@@ -1257,11 +1366,11 @@ function BlockFields({
     case "productTabs":
       return (
         <div className="space-y-3">
-          <Text label="Heading" value={data.title} onChange={(v) => setData({ title: v })} />
-          <Text label="Subheading" value={data.subtitle} onChange={(v) => setData({ subtitle: v })} />
+          <Text label="Heading" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <Text label="Subheading" value={shown.subtitle} onChange={(v) => setData({ subtitle: v })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Text label="Button label" value={data.ctaLabel} onChange={(v) => setData({ ctaLabel: v })} />
-            <Text label="Button link" value={data.ctaHref} onChange={(v) => setData({ ctaHref: v })} />
+            <Text label="Button label" value={shown.ctaLabel} onChange={(v) => setData({ ctaLabel: v })} />
+            <Text label="Button link" value={shown.ctaHref} onChange={(v) => setData({ ctaHref: v })} />
           </div>
         </div>
       );
@@ -1302,16 +1411,16 @@ function BlockFields({
     case "newsletter":
       return (
         <div className="space-y-3">
-          <Text label="Heading" value={data.title} onChange={(v) => setData({ title: v })} />
-          <TextArea label="Paragraph" value={data.body} onChange={(v) => setData({ body: v })} rows={3} />
+          <Text label="Heading" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <TextArea label="Paragraph" value={shown.body} onChange={(v) => setData({ body: v })} rows={3} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Text label="Input placeholder" value={data.placeholder} onChange={(v) => setData({ placeholder: v })} />
-            <Text label="Button label" value={data.buttonLabel} onChange={(v) => setData({ buttonLabel: v })} />
+            <Text label="Input placeholder" value={shown.placeholder} onChange={(v) => setData({ placeholder: v })} />
+            <Text label="Button label" value={shown.buttonLabel} onChange={(v) => setData({ buttonLabel: v })} />
           </div>
-          <TextArea label="Privacy note" value={data.privacyPrefix} onChange={(v) => setData({ privacyPrefix: v })} rows={2} />
+          <TextArea label="Privacy note" value={shown.privacyPrefix} onChange={(v) => setData({ privacyPrefix: v })} rows={2} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Text label="Privacy link text" value={data.privacyLinkText} onChange={(v) => setData({ privacyLinkText: v })} />
-            <Text label="Privacy link URL" value={data.privacyHref} onChange={(v) => setData({ privacyHref: v })} />
+            <Text label="Privacy link text" value={shown.privacyLinkText} onChange={(v) => setData({ privacyLinkText: v })} />
+            <Text label="Privacy link URL" value={shown.privacyHref} onChange={(v) => setData({ privacyHref: v })} />
           </div>
         </div>
       );

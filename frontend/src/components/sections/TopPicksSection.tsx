@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import ProductCard, { ProductCardProps } from "../ProductCard";
 import type { ProductGridContent } from "@/lib/blocks/types";
 
-const DEFAULT_PRODUCT_GRID: ProductGridContent = {
+export const DEFAULT_PRODUCT_GRID: ProductGridContent = {
   title: "Top Picks for Big Fun",
   subtitle: "Our top-booked castles, loved by kids and parents alike.",
   source: "topPicks",

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { NewsletterContent } from "@/lib/blocks/types";
 
-const DEFAULT_NEWSLETTER: NewsletterContent = {
+export const DEFAULT_NEWSLETTER: NewsletterContent = {
   title: "Stay Updated with Our Newsletter",
   body: "Join our community and never miss out on the latest news, exclusive updates, and special offers. Sign up for our newsletter to get valuable content delivered straight to your inbox!",
   placeholder: "Enter your email address",

@@ -14,7 +14,7 @@ import Link from "next/link";
 import ProductCard, { ProductCardProps } from "../ProductCard";
 import type { ProductTabsContent } from "@/lib/blocks/types";
 
-const DEFAULT_PRODUCT_TABS: ProductTabsContent = {
+export const DEFAULT_PRODUCT_TABS: ProductTabsContent = {
   title: "Your One-Stop Party Shop",
   subtitle:
     "Browse bouncy castles, soft play, garden games, and fun food — everything you need to make your event unforgettable.",

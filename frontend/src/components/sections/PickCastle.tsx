@@ -55,7 +55,7 @@ const DEFAULT_ITEMS: CastleItem[] = [
   },
 ];
 
-const DEFAULT_TILES: CategoryTilesContent = {
+export const DEFAULT_TILES: CategoryTilesContent = {
   title: "Pick Your Perfect Castle",
   subtitle:
     "Browse our categories to discover the right bouncy castle that matches your party vibe.",

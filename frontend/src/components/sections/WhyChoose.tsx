@@ -32,7 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 const THEME_ORDER: Theme[] = ["green", "yellow", "blue", "orange", "cyan"];
 
-const DEFAULT_FEATURES: FeatureGridContent = {
+export const DEFAULT_FEATURES: FeatureGridContent = {
   title: "Why Families and Event Organisers Across the UK",
   titleAccent: "Choose YMA Bouncy Castles",
   items: [
