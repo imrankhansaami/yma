@@ -31,6 +31,13 @@ interface TextEditorProps {
 }
 
 const TextEditor: React.FC<TextEditorProps> = ({ value, onChange, error, clearable }) => {
+  // True only while the effect below pushes a value into the editor
+  // programmatically. TipTap v3's setContent emits an update by default, and
+  // TipTap normalizes HTML (<li>x</li> becomes <li><p>x</p></li>) — without
+  // this guard that echo would persist a display-only value as if the author
+  // had typed it.
+  const syncing = useRef(false);
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -49,6 +56,7 @@ const TextEditor: React.FC<TextEditorProps> = ({ value, onChange, error, clearab
     ],
     content: value,
     onUpdate: ({ editor }) => {
+      if (syncing.current) return;
       onChange(editor.getHTML());
     },
     editorProps: {
@@ -61,7 +69,12 @@ const TextEditor: React.FC<TextEditorProps> = ({ value, onChange, error, clearab
 
   useEffect(() => {
     if (editor && value !== editor.getHTML()) {
-      editor.commands.setContent(value);
+      syncing.current = true;
+      try {
+        editor.commands.setContent(value);
+      } finally {
+        syncing.current = false;
+      }
     }
   }, [value, editor]);
 
