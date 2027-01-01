@@ -61,6 +61,14 @@ import {
   TYPOGRAPHY_ROLES,
 } from "@/lib/blocks/types";
 import { bodyToHtml, heroToHtml } from "@/lib/blocks/locationContent";
+import { defaultBody, defaultHero } from "@/lib/blocks/locationDefaults";
+import {
+  LOCATION_FAQ_EYEBROW,
+  LOCATION_FAQ_TITLE,
+  defaultLocationFaq,
+} from "@/lib/blocks/locationFaq";
+import { DEFAULT_CTA } from "@/components/sections/CtaReadySection";
+import { isEmptyCopy } from "@/components/blocks/Copy";
 import type {
   BlockStyles,
   TextStyle,
@@ -155,10 +163,79 @@ function stripTags(value: string) {
   return String(value).replace(/<[^>]*>/g, " ");
 }
 
+/**
+ * The copy the live page renders for this block when the saved data is empty —
+ * the built-in defaults, computed for display only.
+ *
+ * This value is shown in the editor's fields, the block summary and the
+ * outline, but is never written into the sections state: saving without edits
+ * leaves the live page untouched, and the first real edit persists exactly what
+ * the author saw.
+ */
+function displayBlockData(
+  type: string,
+  data: AnyRecord,
+  locationName?: string,
+): AnyRecord {
+  const place = String(locationName || "").trim();
+
+  // Every page renders a blank CTA with the same built-in copy.
+  if (type === "cta") {
+    return {
+      ...data,
+      title: data.title || DEFAULT_CTA.title,
+      body: data.body || DEFAULT_CTA.body,
+    };
+  }
+
+  // The location-specific defaults need the page's display name.
+  if (!place) return data;
+
+  if (type === "locationHero") {
+    const html = String(data.html ?? "");
+    // The live page renders the saved rich text whenever it holds real copy.
+    if (html.trim() && !isEmptyCopy(html)) return data;
+    // Otherwise it renders the saved structured copy over the built-in
+    // defaults — show that same merge as rich text.
+    return { ...data, html: heroToHtml({ ...defaultHero(place), ...data }) };
+  }
+
+  if (type === "locationBody") {
+    const converted = bodyToHtml({ ...defaultBody(place), ...data });
+    const next = { ...data };
+    LOCATION_BODY_SECTIONS.forEach(({ key }) => {
+      if (isEmptyCopy(String(next[key] ?? "")) && converted[key]) {
+        next[key] = converted[key];
+      }
+    });
+    return next;
+  }
+
+  if (type === "locationFaq") {
+    const items =
+      Array.isArray(data.items) && data.items.length > 0
+        ? data.items
+        : defaultLocationFaq(place);
+    return {
+      ...data,
+      eyebrow: data.eyebrow || LOCATION_FAQ_EYEBROW,
+      title: data.title || LOCATION_FAQ_TITLE,
+      items,
+      // No intro fallback: the live page renders none when none is saved.
+    };
+  }
+
+  return data;
+}
+
 /** One-line preview of a block's content, shown in the block list. */
-function blockSummary(block: PageSection): string {
-  const data = (block.data as AnyRecord) || {};
+function blockSummary(block: PageSection, locationName?: string): string {
   const type = block.type || "richText";
+  const data = displayBlockData(
+    type,
+    (block.data as AnyRecord) || {},
+    locationName,
+  );
 
   if (type === "columns") {
     const count = Array.isArray(data.columns)
@@ -177,6 +254,7 @@ function blockSummary(block: PageSection): string {
     data.heading,
     block.title,
     typeof data.html === "string" ? stripTags(data.html) : "",
+    typeof data.aboutHtml === "string" ? stripTags(data.aboutHtml) : "",
     block.content ? stripTags(block.content) : "",
     data.label,
     data.subtitle,
@@ -231,9 +309,13 @@ function htmlOutline(html: unknown): OutlineItem[] {
 }
 
 /** The headings a single block contributes to the page outline, in order. */
-function blockOutline(block: PageSection): OutlineItem[] {
-  const data = (block.data as AnyRecord) || {};
+function blockOutline(block: PageSection, locationName?: string): OutlineItem[] {
   const type = block.type || "richText";
+  const data = displayBlockData(
+    type,
+    (block.data as AnyRecord) || {},
+    locationName,
+  );
   const out: OutlineItem[] = [];
   const add = (level: unknown, text: unknown) => {
     const value = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -252,29 +334,47 @@ function blockOutline(block: PageSection): OutlineItem[] {
     case "pageHeader":
       add(1, data.title);
       break;
-    case "locationHero":
-      add(2, data.title);
+    case "locationHero": {
+      // The live page renders the rich text whenever it holds real copy.
+      const html = String(data.html ?? "");
+      if (html.trim() && !isEmptyCopy(html)) out.push(...htmlOutline(html));
+      else add(2, data.title);
       break;
-    case "locationBody":
-      add(2, data.aboutTitle);
-      add(2, data.whyTitle);
-      (data.whyItems || []).forEach((item: AnyRecord) => add(3, item?.title));
-      add(2, data.servicesTitle);
-      (data.servicesItems || []).forEach((item: AnyRecord) =>
-        add(3, item?.title),
-      );
-      add(2, data.safetyTitle);
-      (data.safetyItems || []).forEach((item: AnyRecord) =>
-        add(3, item?.title),
-      );
-      add(2, data.occasionsTitle);
+    }
+    case "locationBody": {
+      // Each section renders its rich text when it holds real copy and its
+      // structured fields otherwise — exactly like the live page.
+      const section = (key: string, structured: () => void) => {
+        const html = String(data[key] ?? "");
+        if (!isEmptyCopy(html)) out.push(...htmlOutline(html));
+        else structured();
+      };
+      section("aboutHtml", () => add(2, data.aboutTitle));
+      section("whyHtml", () => {
+        add(2, data.whyTitle);
+        (data.whyItems || []).forEach((item: AnyRecord) => add(3, item?.title));
+      });
+      section("servicesHtml", () => {
+        add(2, data.servicesTitle);
+        (data.servicesItems || []).forEach((item: AnyRecord) =>
+          add(3, item?.title),
+        );
+      });
+      section("safetyHtml", () => {
+        add(2, data.safetyTitle);
+        (data.safetyItems || []).forEach((item: AnyRecord) =>
+          add(3, item?.title),
+        );
+      });
+      section("occasionsHtml", () => add(2, data.occasionsTitle));
       break;
+    }
     case "columns":
       (data.columns || []).forEach((column: AnyRecord) => {
         add(3, column?.heading);
         out.push(...htmlOutline(column?.html));
         (column?.blocks || []).forEach((nested: PageSection) =>
-          out.push(...blockOutline(nested)),
+          out.push(...blockOutline(nested, locationName)),
         );
       });
       break;
@@ -343,7 +443,11 @@ function outlineIssues(outline: OutlineItem[]): {
 }
 
 /** The whole page outline: the template's H1 then every block's headings. */
-function pageOutline(pageHeading: string | undefined, blocks: PageSection[]) {
+function pageOutline(
+  pageHeading: string | undefined,
+  blocks: PageSection[],
+  locationName?: string,
+) {
   const items: OutlineItem[] = [];
   if (String(pageHeading || "").trim()) {
     items.push({ level: 1, text: String(pageHeading).trim() });
@@ -352,7 +456,7 @@ function pageOutline(pageHeading: string | undefined, blocks: PageSection[]) {
     .filter((block) => block.visible !== false)
     .slice()
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .forEach((block) => items.push(...blockOutline(block)));
+    .forEach((block) => items.push(...blockOutline(block, locationName)));
   return items;
 }
 
@@ -974,13 +1078,20 @@ const asArray = (data: AnyRecord, key: string): AnyRecord[] =>
 function BlockFields({
   block,
   patch,
+  locationName,
 }: {
   block: PageSection;
   patch: (p: Partial<PageSection>, dataPatch?: AnyRecord) => void;
+  /** The location page's display name, so its blocks can pre-fill the copy
+   * the live page renders when nothing is saved (display only). */
+  locationName?: string;
 }) {
   const type = block.type || "richText";
   const data: AnyRecord = (block.data as AnyRecord) || {};
   const setData = (dataPatch: AnyRecord) => patch({}, dataPatch);
+  // What the live page renders for this block — saved copy over the built-in
+  // defaults. Shown in the fields; never written back unless it is edited.
+  const shown = displayBlockData(type, data, locationName);
 
   switch (type) {
     case "hero":
@@ -1158,8 +1269,8 @@ function BlockFields({
     case "cta":
       return (
         <div className="space-y-3">
-          <Text label="Heading" value={data.title} onChange={(v) => setData({ title: v })} />
-          <RichField label="Paragraph" value={data.body} onChange={(v) => setData({ body: v })} />
+          <Text label="Heading" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <RichField label="Paragraph" value={shown.body} onChange={(v) => setData({ body: v })} />
         </div>
       );
 
@@ -1219,12 +1330,12 @@ function BlockFields({
     case "locationFaq":
       return (
         <div className="space-y-3">
-          <Text label="Eyebrow" value={data.eyebrow} onChange={(v) => setData({ eyebrow: v })} />
-          <Text label="Title" value={data.title} onChange={(v) => setData({ title: v })} />
-          <RichField label="Intro" value={data.intro} onChange={(v) => setData({ intro: v })} />
+          <Text label="Eyebrow" value={shown.eyebrow} onChange={(v) => setData({ eyebrow: v })} />
+          <Text label="Title" value={shown.title} onChange={(v) => setData({ title: v })} />
+          <RichField label="Intro" value={shown.intro} onChange={(v) => setData({ intro: v })} />
           <Repeater
             label="Questions"
-            items={asArray(data, "items")}
+            items={asArray(shown, "items")}
             onChange={(items) => setData({ items })}
             makeItem={() => ({ question: "", answer: "" })}
             renderItem={(item, update) => (
@@ -1320,9 +1431,8 @@ function BlockFields({
       );
 
     case "locationHero": {
-      const heroHtml = String(data.html ?? "").trim()
-        ? String(data.html)
-        : heroToHtml(data);
+      const ownHtml = String(shown.html ?? "");
+      const heroHtml = ownHtml.trim() ? ownHtml : heroToHtml(data);
       return (
         <div className="space-y-3">
           <div>
@@ -1361,12 +1471,15 @@ function BlockFields({
       );
 
     case "locationBody": {
+      // `shown` already carries the copy the live page renders (saved rich
+      // text, else the built-in copy); `converted` only covers pages the
+      // display name was not passed for, from their structured fields.
       const converted = bodyToHtml(data);
       return (
         <div className="space-y-3">
           {LOCATION_BODY_SECTIONS.map(({ key, label }) => {
-            const saved = String(data[key] ?? "").trim();
-            const value = saved ? String(data[key]) : converted[key] || "";
+            const own = String(shown[key] ?? "").trim();
+            const value = own ? String(shown[key]) : converted[key] || "";
             return (
               <div
                 key={key}
@@ -1787,6 +1900,7 @@ export default function BlockEditor({
   onChange,
   allowedTypes,
   pageHeading,
+  locationName,
 }: {
   sections: PageSection[];
   onChange: (sections: PageSection[]) => void;
@@ -1798,6 +1912,12 @@ export default function BlockEditor({
   allowedTypes?: string[];
   /** The H1 the page template renders, shown at the top of the outline. */
   pageHeading?: string;
+  /**
+   * The location page's display name. Location blocks use it to pre-fill the
+   * copy the live page renders when nothing is saved — display only, so a save
+   * without edits never writes the built-in defaults.
+   */
+  locationName?: string;
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -2007,7 +2127,7 @@ export default function BlockEditor({
 
   /* --- Heading outline ---------------------------------------------------- */
 
-  const outline = pageOutline(pageHeading, ordered);
+  const outline = pageOutline(pageHeading, ordered, locationName);
   const issues = outlineIssues(outline);
 
   const copyOutline = async () => {
@@ -2230,7 +2350,7 @@ export default function BlockEditor({
         const isDropTarget =
           overIndex === index && dragIndex !== null && dragIndex !== index;
         const isStyled = Object.keys(block.styles?.typography || {}).length > 0;
-        const summary = blockSummary(block);
+        const summary = blockSummary(block, locationName);
 
         return (
           <Fragment key={key}>
@@ -2413,6 +2533,7 @@ export default function BlockEditor({
               <div className="space-y-3 border-t border-slate-100 p-3">
                 <BlockFields
                   block={block}
+                  locationName={locationName}
                   patch={(patch, dataPatch) =>
                     updateBlock(index, patch, dataPatch)
                   }

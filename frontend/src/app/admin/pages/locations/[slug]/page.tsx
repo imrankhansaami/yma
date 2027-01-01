@@ -517,6 +517,12 @@ export default function EditLocationPage() {
             sections={sections}
             onChange={setSections}
             allowedTypes={LOCATION_BLOCK_TYPES}
+            locationName={locationDisplayName(
+              location.name,
+              slug,
+              location.slugAliases,
+              location.place,
+            )}
             pageHeading={
               heading.trim() ||
               `Bouncy Castles Hire in ${locationDisplayName(

@@ -3,7 +3,8 @@ import WhatsappBtn from "../common/btn/WhatsappBtn";
 import { Copy } from "@/components/blocks/Copy";
 import type { CtaContent } from "@/lib/blocks/types";
 
-const DEFAULT_CTA: CtaContent = {
+/** The copy the CTA renders when a page saves no title/body of its own. */
+export const DEFAULT_CTA: CtaContent = {
   title: "Ready to Make Your Event Unforgettable?",
   body: "Book your bouncy castle today with YMA Bouncy Castles — affordable, safe, and hassle-free fun for all ages.",
 };
